@@ -22,6 +22,7 @@ import ImportarAliExpress from './pages/ImportarAliExpress'
 import Fornecedores from './pages/Fornecedores'
 import AnaliseCompras from './pages/AnaliseCompras'
 import Desempenho from './pages/Desempenho'
+import ComparadorPrecos from './pages/ComparadorPrecos'
 import Financeiro from './pages/Financeiro'
 import Relatorios from './pages/Relatorios'
 import Configuracoes from './pages/Configuracoes'
@@ -43,7 +44,7 @@ const MENU = [
     ['/fornecedores', 'Fornecedores', '🏭', true],
   ]],
   ['Gestão', [
-    ['/desempenho', 'Desempenho dos produtos', '🏆', true], ['/financeiro', 'Financeiro', '💰', true], ['/relatorios', 'Relatórios', '📈', true],
+    ['/desempenho', 'Desempenho dos produtos', '🏆', true], ['/comparador', 'Comparador de preços', '⚖️', true], ['/financeiro', 'Financeiro', '💰', true], ['/relatorios', 'Relatórios', '📈', true],
     ['/configuracoes', 'Configurações', '⚙️', true], ['/importacao-inicial', 'Importação inicial', '🗂️', true],
   ]],
   ['', [['/ajuda', 'Ajuda e passo a passo', '❓']]],
@@ -102,6 +103,7 @@ function Layout() {
               <Route path="/compras" element={<Compras />} />
               <Route path="/analise-compras" element={<AnaliseCompras />} />
               <Route path="/desempenho" element={<Desempenho />} />
+              <Route path="/comparador" element={<ComparadorPrecos />} />
               <Route path="/aliexpress" element={<ImportarAliExpress />} />
               <Route path="/fornecedores" element={<Fornecedores />} />
               <Route path="/financeiro" element={<Financeiro />} />
