@@ -11,6 +11,7 @@ App web (React + Vite + Supabase) para gerenciar uma loja que vende os mesmos pr
 - **Exportação** de estoque/preço preenchendo a própria planilha de edição em massa de cada site.
 - **Compras** com custo de importação (frete, II, ICMS, IOF) rateado, custo médio ponderado, parcelas no cartão, **importação do AliExpress** (botão no navegador ou texto colado) e **reposição** por média de vendas, prazo e dias de cobertura.
 - **Financeiro**: conciliação (previsto × recebido), contas a pagar e a receber, fluxo de caixa semanal.
+- **Dashboard** com gráficos: faturamento e lucro por loja ao longo do tempo, comparativo das lojas, para onde vai o faturamento, produtos mais vendidos/rentáveis/de maior custo, publicidade por loja, compras por mês, dinheiro parado em estoque, peças que vão acabar e horários de venda.
 - **Relatórios**: faturamento, custos e lucro por período/conta/produto, curva ABC, produtos parados, lucro real × planejado, devoluções.
 - **Login**: dono vê tudo; ajudante lança e consulta.
 - **Importação inicial** da planilha antiga (abas Precificação, Pedidos, Vendas, Estoque…), com lista de dados inconsistentes para revisar.

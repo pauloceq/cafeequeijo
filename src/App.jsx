@@ -7,6 +7,7 @@ import { mensagemErro } from './lib/erros'
 import Configurar from './pages/Configurar'
 import Login from './pages/Login'
 import Painel from './pages/Painel'
+import Dashboard from './pages/Dashboard'
 import Produtos from './pages/Produtos'
 import Estoque from './pages/Estoque'
 import Reposicao from './pages/Reposicao'
@@ -28,7 +29,7 @@ import ImportacaoInicial from './pages/ImportacaoInicial'
 import Ajuda from './pages/Ajuda'
 
 const MENU = [
-  ['Início', [['/', 'Painel', '📊']]],
+  ['Início', [['/', 'Painel', '📊'], ['/dashboard', 'Dashboard', '📈', true]]],
   ['Vendas', [['/vendas', 'Vendas', '🧾'], ['/importar-vendas', 'Importar vendas', '📥']]],
   ['Produtos', [
     ['/produtos', 'Produtos e kits', '📦'], ['/estoque', 'Estoque', '🏷️'],
@@ -94,6 +95,7 @@ function Layout() {
           <Route path="/ajuda/:topico" element={<Ajuda />} />
           {ehDono && (
             <>
+              <Route path="/dashboard" element={<Dashboard />} />
               <Route path="/precificacao" element={<Precificacao />} />
               <Route path="/reposicao" element={<Reposicao />} />
               <Route path="/conexoes" element={<Conexoes />} />
