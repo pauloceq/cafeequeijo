@@ -1002,6 +1002,65 @@ begin
 end $$;
 
 -- =====================================================================
+-- OCORRÊNCIAS: cancelamentos, devoluções, reclamações/mediações e problemas
+-- =====================================================================
+create table if not exists public.ocorrencias (
+  id bigserial primary key,
+  conta_id int not null references public.contas (id),
+  venda_id bigint references public.vendas (id) on delete set null,
+  codigo_externo text,                 -- nº do pedido na loja
+  data date not null default current_date,
+  tipo text not null check (tipo in ('cancelamento', 'devolucao', 'reclamacao', 'problema')),
+  motivo text,                         -- o que o comprador/loja informou
+  produto text,                        -- resumo do que foi vendido
+  valor numeric(12,2) not null default 0,   -- valor do pedido envolvido
+  prejuizo numeric(12,2) not null default 0, -- custo que ficou com você (frete de volta, produto perdido etc.)
+  produto_voltou boolean,              -- devolução: o produto voltou em condição de venda?
+  status text not null default 'aberta' check (status in ('aberta', 'em_andamento', 'resolvida', 'perdida')),
+  solucao text,                        -- o que fazer / o que foi feito
+  observacao text,
+  origem text not null default 'manual',
+  criado_em timestamptz not null default now(),
+  unique (conta_id, codigo_externo, tipo)
+);
+
+-- Registra uma ocorrência. Cancelamento ou devolução de venda já lançada: cancela a venda no painel
+-- (status cancelada/devolvida) e devolve as peças ao estoque, a não ser que o produto não tenha voltado em condição de venda.
+create or replace function public.registrar_ocorrencia(p jsonb)
+returns bigint language plpgsql security definer set search_path = public as $$
+declare v_id bigint; v_venda bigint; v_conta int := (p->>'conta_id')::int; v_tipo text := p->>'tipo';
+  v_cod text := nullif(p->>'codigo_externo', ''); v_status text; v_valor numeric;
+begin
+  if not eh_dono() then raise exception 'Apenas o dono pode registrar ocorrências.'; end if;
+  v_venda := nullif(p->>'venda_id', '')::bigint;
+  if v_venda is null and v_cod is not null then
+    select id into v_venda from vendas where conta_id = v_conta and codigo_externo = v_cod;
+  end if;
+  select coalesce((p->>'valor')::numeric, (select receita from vw_vendas where id = v_venda), 0) into v_valor;
+  insert into ocorrencias (conta_id, venda_id, codigo_externo, data, tipo, motivo, produto, valor, prejuizo, produto_voltou,
+                           status, solucao, observacao, origem)
+  values (v_conta, v_venda, v_cod, coalesce((p->>'data')::date, current_date), v_tipo, nullif(p->>'motivo', ''),
+          coalesce(nullif(p->>'produto', ''), (select itens_resumo from vw_vendas where id = v_venda)),
+          v_valor, coalesce((p->>'prejuizo')::numeric, 0), (p->>'produto_voltou')::boolean,
+          coalesce(nullif(p->>'status', ''), case when v_tipo in ('cancelamento') then 'resolvida' else 'aberta' end),
+          nullif(p->>'solucao', ''), nullif(p->>'observacao', ''), coalesce(nullif(p->>'origem', ''), 'manual'))
+  on conflict (conta_id, codigo_externo, tipo) do update set
+    motivo = coalesce(excluded.motivo, ocorrencias.motivo), status = excluded.status,
+    solucao = coalesce(excluded.solucao, ocorrencias.solucao), observacao = coalesce(excluded.observacao, ocorrencias.observacao),
+    prejuizo = greatest(excluded.prejuizo, ocorrencias.prejuizo), produto_voltou = coalesce(excluded.produto_voltou, ocorrencias.produto_voltou)
+  returning id into v_id;
+
+  if v_venda is not null and v_tipo in ('cancelamento', 'devolucao') then
+    select status into v_status from vendas where id = v_venda;
+    if v_status = 'concluida' then
+      perform cancelar_venda(v_venda, case when v_tipo = 'devolucao' then 'devolvida' else 'cancelada' end,
+                             coalesce((p->>'produto_voltou')::boolean, true));
+    end if;
+  end if;
+  return v_id;
+end $$;
+
+-- =====================================================================
 -- 10. SEGURANÇA (Row Level Security)
 -- =====================================================================
 do $$
@@ -1010,7 +1069,7 @@ begin
   foreach t in array array['perfis','contas','tarifas','config_geral','conexoes','conexoes_tokens','config_segura',
     'oauth_states','sync_logs','fornecedores','locais','produtos','kit_componentes','estoque_locais','produto_conta',
     'anuncios','movimentos_estoque','vendas','venda_itens','pedidos_externos','pedidos_compra','pedido_compra_itens',
-    'mapeamento_itens_fornecedor','contas_pagar']
+    'mapeamento_itens_fornecedor','contas_pagar','ocorrencias']
   loop
     execute format('alter table public.%I enable row level security', t);
     execute format('drop policy if exists leitura on public.%I', t);
@@ -1022,14 +1081,14 @@ begin
   -- leitura: qualquer usuário logado
   foreach t in array array['perfis','contas','tarifas','config_geral','fornecedores','locais','produtos','kit_componentes',
     'estoque_locais','produto_conta','anuncios','movimentos_estoque','vendas','venda_itens','pedidos_externos',
-    'pedidos_compra','pedido_compra_itens','mapeamento_itens_fornecedor']
+    'pedidos_compra','pedido_compra_itens','mapeamento_itens_fornecedor','ocorrencias']
   loop
     execute format('create policy leitura on public.%I for select to authenticated using (true)', t);
   end loop;
 
   -- escrita: só o dono
   foreach t in array array['contas','tarifas','config_geral','fornecedores','locais','produtos','kit_componentes',
-    'estoque_locais','produto_conta','anuncios','pedidos_compra','pedido_compra_itens','mapeamento_itens_fornecedor','contas_pagar']
+    'estoque_locais','produto_conta','anuncios','pedidos_compra','pedido_compra_itens','mapeamento_itens_fornecedor','contas_pagar','ocorrencias']
   loop
     execute format('create policy dono_escreve on public.%I for all to authenticated using (eh_dono()) with check (eh_dono())', t);
   end loop;
@@ -1058,6 +1117,8 @@ grant execute on function public.criar_pedido_compra(jsonb) to authenticated;
 grant execute on function public.mesclar_produtos(int, int) to authenticated;
 grant execute on function public.receber_pedido_compra(bigint, date, int) to authenticated;
 grant execute on function public.recalcular_custos(boolean) to authenticated;
+grant execute on function public.registrar_ocorrencia(jsonb) to authenticated;
+grant usage, select on sequence public.ocorrencias_id_seq to authenticated;
 grant execute on function public.custo_pecas_do_kit(int, numeric) to authenticated;
 grant execute on function public.gerar_contas_pagar(bigint) to authenticated;
 grant execute on function public.eh_dono() to authenticated;

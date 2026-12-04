@@ -379,3 +379,16 @@ a.numero:hover { border-color: var(--texto-2); }
 .comp-tabela tr.comp-lucro td { border-top: 1px solid var(--texto-2); border-bottom: 0; padding-top: 6px; }
 .tabela tr.clicavel { cursor: pointer; }
 .tabela tr.clicavel:hover td { background: var(--superficie-2); }
+
+/* Ocorrências */
+.lista-ocorrencias { display: grid; gap: 10px; margin-bottom: 16px; }
+.ocorrencia { background: var(--superficie); border: 1px solid var(--borda); border-left: 4px solid var(--borda); border-radius: var(--raio); padding: 10px 12px; min-width: 0; }
+.ocorrencia.status-aberta { border-left-color: var(--neg); }
+.ocorrencia.status-em_andamento { border-left-color: var(--aviso); }
+.ocorrencia.status-resolvida { border-left-color: var(--ok); }
+.ocorrencia-topo { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
+.ocorrencia-corpo { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 12px; }
+.ocorrencia-solucoes ul, .form .dica ul { margin: 4px 0 0; padding-left: 18px; font-size: .86rem; }
+.ocorrencia-solucoes li { margin-bottom: 3px; }
+.ocorrencia-acoes { display: flex; gap: 10px; align-items: center; justify-content: flex-end; margin-top: 8px; }
+@media (max-width: 700px) { .ocorrencia-corpo { grid-template-columns: 1fr; } }
