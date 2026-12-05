@@ -610,11 +610,20 @@ begin
   if not found then raise exception 'Venda não encontrada ou já cancelada.'; end if;
   update vendas set status = p_status where id = p_venda_id;
   if p_volta_estoque and v_origem <> 'historico' then
-    for r in select produto_id, -quantidade as qtd, custo_unitario, local_id from movimentos_estoque
-             where venda_id = p_venda_id and tipo = 'venda' loop
-      perform _mover_estoque(r.produto_id, r.local_id, r.qtd,
-        case when p_status = 'devolvida' then 'devolucao' else 'cancelamento_venda' end,
-        null, 'Estorno da venda #' || p_venda_id, p_venda_id, null, r.custo_unitario);
+    -- se a peça baixada na venda virou kit depois, devolve as peças do kit
+    for r in select m.produto_id, -m.quantidade as qtd, m.custo_unitario, m.local_id, p.tipo from movimentos_estoque m
+             join produtos p on p.id = m.produto_id
+             where m.venda_id = p_venda_id and m.tipo = 'venda' loop
+      if r.tipo = 'kit' then
+        perform _mover_estoque(k.peca_id, r.local_id, r.qtd * k.quantidade,
+          case when p_status = 'devolvida' then 'devolucao' else 'cancelamento_venda' end,
+          null, 'Estorno da venda #' || p_venda_id, p_venda_id, null, null)
+        from kit_componentes k where k.kit_id = r.produto_id;
+      else
+        perform _mover_estoque(r.produto_id, r.local_id, r.qtd,
+          case when p_status = 'devolvida' then 'devolucao' else 'cancelamento_venda' end,
+          null, 'Estorno da venda #' || p_venda_id, p_venda_id, null, r.custo_unitario);
+      end if;
     end loop;
   end if;
 end $$;
