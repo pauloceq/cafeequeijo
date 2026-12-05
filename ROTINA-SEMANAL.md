@@ -85,6 +85,17 @@ Abrir uma aba **em segundo plano** do painel (o usuário pode estar usando outra
   fatura do mês M = anúncios de M−1) e `pa.mercadolivre.com.br/pa/api/admin-pads/ajax/campaigns/metrics?dateFrom&dateTo`.
   Atualizar `vendas.ads_pct` do mês/conta = gasto ÷ faturamento × 100.
 
+## Ocorrências (cancelamentos, devoluções, reclamações, problemas)
+A cada atualização, registrar com `rpc/registrar_ocorrencia` ({p:{conta_id, codigo_externo, data, tipo:'cancelamento'|'devolucao'|
+'reclamacao'|'problema', status:'aberta'|'em_andamento'|'resolvida'|'perdida', motivo, produto, valor, prejuizo, produto_voltou, origem}}).
+Repetir é seguro (mesma conta+pedido+tipo só atualiza). Cancelamento/devolução de venda que está no painel já cancela a venda
+(status cancelada/devolvida) e devolve as peças ao estoque — NÃO chamar cancelar_venda à parte.
+- **Mercado Livre:** na lista de vendas (offset 0 e 50), cartões com "Venda cancelada", "Cancelada…", "Devolução…", "Reclamação…",
+  "Mediação…"; o motivo está no detalhe (/vendas/<id>/detalhe: "cancelou porque…", "o produto…"). "Devolução em preparação" →
+  devolucao em_andamento; "Reclamação com devolução habilitada" → reclamacao aberta; "finalizada com reembolso" → resolvida.
+- **Amazon:** events-view com TRANSACTION_TYPE "Reembolso" (ou A-to-z/chargeback → reclamacao); motivo não vem no extrato.
+- **Shopee:** colunas "Status do pedido"/"Cancelar Motivo"/"Status da Devolução / Reembolso" do relatório de pedidos.
+
 ## Depois de lançar
 - Conferir contagens e totais por conta contra a fonte.
 - Embalagem/etiqueta: R$ 0,50 por venda (já é o padrão em config_geral).

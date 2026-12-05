@@ -50,7 +50,7 @@ export function sugestoes(o, marketplace = '') {
     } else if (tem('serv', 'compat', 'medida', 'tamanho', 'modelo', 'máquina', 'maquina', '51', '53', '58')) {
       s.push('Deixe a compatibilidade clara no anúncio: medida em mm, lista de máquinas compatíveis e foto com régua.')
       s.push('Responda dúvidas de compatibilidade antes da compra e use o título para dizer o tamanho.')
-    } else if (tem('diferente', 'descri', 'errado', 'trocad', 'faltou', 'falta')) {
+    } else if (tem('diferente', 'descri', 'errado', 'trocad', 'faltou', 'falta', 'esperav', 'não é igual', 'nao e igual')) {
       s.push('Confira a separação: SKU da etiqueta × produto na caixa (foto do pacote antes de fechar ajuda nas disputas).')
       s.push('Revise fotos e título para mostrar exatamente o que vai no pacote.')
     } else {
