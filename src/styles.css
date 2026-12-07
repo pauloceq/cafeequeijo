@@ -392,3 +392,14 @@ a.numero:hover { border-color: var(--texto-2); }
 .ocorrencia-solucoes li { margin-bottom: 3px; }
 .ocorrencia-acoes { display: flex; gap: 10px; align-items: center; justify-content: flex-end; margin-top: 8px; }
 @media (max-width: 700px) { .ocorrencia-corpo { grid-template-columns: 1fr; } }
+
+/* Alertas de preço AliExpress */
+.ae-alertas { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 12px; }
+.ae-alerta { border: 1px solid var(--borda); border-left: 4px solid var(--ok); border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; background: var(--superficie); }
+.ae-alerta.visto { opacity: .6; border-left-color: var(--borda); }
+.ae-alerta p { margin: 0; color: var(--texto-2); font-size: .95em; }
+.ae-alerta-topo { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ae-precos { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; font-size: .95em; }
+.ae-alerta .acoes { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 4px; }
+.acoes-linha { white-space: nowrap; }
+.linha-flex { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--borda); }
