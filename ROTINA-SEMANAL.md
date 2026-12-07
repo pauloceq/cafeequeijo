@@ -85,6 +85,16 @@ Abrir uma aba **em segundo plano** do painel (o usuário pode estar usando outra
   fatura do mês M = anúncios de M−1) e `pa.mercadolivre.com.br/pa/api/admin-pads/ajax/campaigns/metrics?dateFrom&dateTo`.
   Atualizar `vendas.ads_pct` do mês/conta = gasto ÷ faturamento × 100.
 
+- **Site próprio (Shopify, conta "Site", id 79 — desde 07/12):** no Chrome com a Shopify logada (em 07/12, o deviceId
+  f52811bb-…), abrir `https://in15bn-xp.myshopify.com/admin/orders.json?status=any&limit=50` (redireciona para
+  admin.shopify.com e devolve JSON). Lançar pedidos pagos (`financial_status` paid/partially_refunded), `codigo_externo` = `name`
+  (ex.: "#1002"), data = `created_at`. Itens: `line_items` (sku, quantity, price); com cupom (`total_discounts`), ratear o
+  desconto no preço dos itens (preço = subtotal_price ÷ quantidades). O frete que o cliente paga (`shipping_lines`) não é
+  receita: o campo `frete` da venda = custo da etiqueta na SuperFrete − frete pago pelo cliente (se a etiqueta não estiver
+  visível, estimar PAC ~R$ 18,71 e marcar "frete estimado"). Taxa = Shopify 2% + Mercado Pago (cartão ~4,98%, Pix ~0,99%)
+  sobre o `total_price`, com "taxa estimada" na observação até conferir no Mercado Pago. Pedido cancelado/reembolsado
+  (`cancelled_at`, `financial_status` refunded) → ocorrência (cancelamento/devolução). O #1001 foi teste: ignorar.
+
 ## Ocorrências (cancelamentos, devoluções, reclamações, problemas)
 A cada atualização, registrar com `rpc/registrar_ocorrencia` ({p:{conta_id, codigo_externo, data, tipo:'cancelamento'|'devolucao'|
 'reclamacao'|'problema', status:'aberta'|'em_andamento'|'resolvida'|'perdida', motivo, produto, valor, prejuizo, produto_voltou, origem}}).
