@@ -94,10 +94,6 @@ export default function PrecosAliExpress() {
           { produto_id, url, item_id: idDoLink(url), variacao, imagem_url, unidades_por_item, observacao, ativo: true },
           { onConflict: 'produto_id,url' }).select())
       },
-      async alertas(dias = 7) {
-        const desde = new Date(Date.now() - dias * 86400000).toISOString()
-        return ok(await supabase.from('ae_alertas').select('id,produto_id,tipo,titulo,preco_novo,url,visto,criado_em').gte('criado_em', desde).order('criado_em', { ascending: false }))
-      },
       async salvar({ ofertas = [], alertas = [] }) {
         if (ofertas.length) ok(await supabase.from('ae_ofertas').insert(ofertas))
         if (alertas.length) ok(await supabase.from('ae_alertas').insert(alertas))
