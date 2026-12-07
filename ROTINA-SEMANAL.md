@@ -111,8 +111,10 @@ preço final por unidade ficar **10% ou mais abaixo do custo médio** (`custo_pr
 - Para cada produto:
   1. **Mesmo anúncio da última compra** (pelo detalhe do pedido → link do produto): preço atual da mesma variação.
   2. **Busca por texto** (aliexpress.com/w/wholesale-<termo>.html, ordenar por preço/mais vendidos) e **busca pela foto**
-     (ícone da câmera na busca; dá para enviar a foto por JavaScript: baixar a imagem como blob, montar um File e colocá-lo
-     no input[type=file] da busca por imagem com DataTransfer, disparando "change"). Abrir os 3–5 candidatos mais baratos.
+     (testado em 07/12: numa página de busca, CLICAR com o mouse no ícone da câmera ao lado da lupa — isso cria o
+     input[type=file]; depois, por JavaScript, `fetch` da foto de referência → `new File([blob],'ref.jpg')` → DataTransfer →
+     `input.files = dt.files` → disparar "change". A página vai para `/w/wholesale-.html?isNewImageSearch=y…` com os itens
+     parecidos; leia os links `a[href*="/item/"]`). Abrir os 3–5 candidatos mais baratos.
   3. Em cada anúncio: confira pela FOTO e pela descrição se é a MESMA peça (medida 51/53/58 mm, material, quantidade no pack,
      variação). Marque `confianca` 'alta' (igual), 'media' (muito parecido) ou 'baixa' (talvez). Não grave peças diferentes.
   4. Calcule o preço final por unidade, considerando: cupons da loja e do AliExpress visíveis na página ("R$ X de desconto
