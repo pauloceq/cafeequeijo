@@ -134,4 +134,4 @@ export const FORMATOS_EXPORTACAO = {
   },
 }
 
-export const MARKETPLACES = { mercadolivre: 'Mercado Livre', shopee: 'Shopee', amazon: 'Amazon' }
+export const MARKETPLACES = { mercadolivre: 'Mercado Livre', shopee: 'Shopee', amazon: 'Amazon', site: 'Site (Shopify)' }

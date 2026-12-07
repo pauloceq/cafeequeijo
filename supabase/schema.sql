@@ -53,7 +53,7 @@ $$;
 create table if not exists public.contas (
   id serial primary key,
   nome text not null unique,
-  marketplace text not null check (marketplace in ('mercadolivre', 'shopee', 'amazon')),
+  marketplace text not null check (marketplace in ('mercadolivre', 'shopee', 'amazon', 'site')),
   cor text,
   dias_liberacao int not null default 15,     -- dias até o dinheiro ser liberado (contas a receber)
   ativa boolean not null default true,
@@ -72,6 +72,12 @@ insert into public.contas (nome, marketplace, cor, dias_liberacao) values
   ('Amazon 2',        'amazon',       '#ff9900', 14)
 on conflict (nome) do nothing;
 
+-- Site próprio (Shopify, cafeequeijo.com.br, no ar desde 02/12/2026)
+alter table public.contas drop constraint if exists contas_marketplace_check;
+alter table public.contas add constraint contas_marketplace_check check (marketplace in ('mercadolivre', 'shopee', 'amazon', 'site'));
+insert into public.contas (nome, marketplace, cor, dias_liberacao) values ('Site', 'site', '#3c1505', 30)
+on conflict (nome) do nothing;
+
 -- Tarifas por conta com data de vigência. faixas = custo fixo/frete por faixa de preço:
 -- [{"de":0,"ate":79.89,"valor":6.75}, ...]  ("ate": null = sem limite)
 create table if not exists public.tarifas (
@@ -88,14 +94,15 @@ create table if not exists public.tarifas (
 
 insert into public.tarifas (conta_id, vigente_desde, comissao_pct, tarifa_fixa, faixas, observacao)
 select c.id, date '2025-01-01',
-  case c.marketplace when 'mercadolivre' then 14 when 'shopee' then 20 else 15 end,
+  case c.marketplace when 'mercadolivre' then 14 when 'shopee' then 20 when 'site' then 7 else 15 end,
   case c.marketplace when 'shopee' then 4 else 0 end,
   case c.marketplace when 'mercadolivre' then
     '[{"de":0,"ate":79.89,"valor":6.75},{"de":79.9,"ate":99.99,"valor":11.79},{"de":100,"ate":119.99,"valor":13.97},
       {"de":120,"ate":149.99,"valor":15.96},{"de":150,"ate":199.99,"valor":17.96},{"de":200,"ate":null,"valor":19.95}]'::jsonb
   else '[]'::jsonb end,
   case c.marketplace when 'mercadolivre' then 'Clássico 14% / Premium 19%: ajuste a comissão por produto na Precificação'
-                     when 'amazon' then 'Valores de exemplo: revise conforme sua categoria' else null end
+                     when 'amazon' then 'Valores de exemplo: revise conforme sua categoria'
+                     when 'site' then 'Shopify 2% + Mercado Pago (cartão ~4,98%; Pix menor)' else null end
 from public.contas c
 where not exists (select 1 from public.tarifas t where t.conta_id = c.id);
 
