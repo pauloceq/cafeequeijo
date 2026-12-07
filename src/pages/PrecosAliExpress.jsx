@@ -29,9 +29,12 @@ async function carregar() {
     buscarTudo(() => supabase.from('ae_vinculos').select('*').order('id')),
     buscarTudo(() => supabase.from('ae_alertas').select('*').order('criado_em', { ascending: false }).limit(500)),
     supabase.from('ae_execucoes').select('*').order('iniciado_em', { ascending: false }).limit(10).then(ok),
-    buscarTudo(() => supabase.from('pedido_compra_itens')
-      .select('produto_id,custo_unitario,quantidade,descricao_externa,pedidos_compra!inner(data_pedido,origem,status)')
-      .eq('pedidos_compra.origem', 'aliexpress').neq('pedidos_compra.status', 'cancelado')),
+    supabase.from('fornecedores').select('id,tipo,nome').then(ok).then((fs) => {
+      const ids = fs.filter((f) => f.tipo === 'aliexpress' || /aliexpress/i.test(f.nome || '')).map((f) => f.id)
+      return ids.length ? buscarTudo(() => supabase.from('pedido_compra_itens')
+        .select('produto_id,custo_unitario,quantidade,descricao_externa,pedidos_compra!inner(data_pedido,fornecedor_id,status)')
+        .in('pedidos_compra.fornecedor_id', ids).neq('pedidos_compra.status', 'cancelado')) : []
+    }),
   ])
   // última oferta conferida de cada produto (as 4000 mais recentes bastam)
   const ofertas = ok(await supabase.from('ae_ofertas').select('*').order('capturado_em', { ascending: false }).limit(4000))
