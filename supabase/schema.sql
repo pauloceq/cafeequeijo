@@ -1069,6 +1069,71 @@ begin
   return v_id;
 end $$;
 
+
+-- =====================================================================
+-- OFERTAS DO ALIEXPRESS: monitor diário de preços dos produtos
+-- (a rotina procura cada produto por texto e pela foto, calcula o preço final por unidade
+--  com cupons, frete, desconto por quantidade e combos, e grava aqui; o painel avisa
+--  quando sai mais barato que o custo médio)
+-- =====================================================================
+alter table public.produtos add column if not exists ali_busca text;          -- termo de busca no AliExpress
+alter table public.produtos add column if not exists ali_imagem text;         -- foto de referência (url) para a busca por imagem
+alter table public.produtos add column if not exists ali_monitorar boolean not null default true;
+
+create table if not exists public.ofertas_aliexpress (
+  id bigserial primary key,
+  produto_id int not null references public.produtos (id) on delete cascade,
+  data_busca date not null default current_date,
+  titulo text,
+  loja text,
+  url text not null,
+  imagem text,
+  metodo text not null default 'texto' check (metodo in ('texto', 'imagem', 'loja')),
+  preco_anuncio numeric(12,2),           -- preço do item na página (1 un da variação certa)
+  qtd_comprar numeric(12,3) not null default 1,  -- quantidade para chegar no preço final (ex.: lote de 10)
+  unidades_por_item numeric(12,3) not null default 1, -- quantas peças vêm em 1 item (ex.: pack com 3)
+  frete numeric(12,2) not null default 0,
+  descontos numeric(12,2) not null default 0,    -- cupons, desconto por quantidade, moedas etc. (total)
+  detalhe_descontos text,                -- ex.: "cupom loja R$15 acima de R$100 + 5% levando 5"
+  combo text,                            -- ex.: "leve com o tamper e ganhe 8%"
+  preco_final_unit numeric(12,4) not null, -- (preço×qtd + frete − descontos) ÷ (qtd × unidades_por_item)
+  custo_medio_ref numeric(12,4),
+  economia_pct numeric(7,2),             -- quanto abaixo do custo médio (positivo = mais barato)
+  confianca text not null default 'media' check (confianca in ('alta', 'media', 'baixa')), -- mesma peça pela foto?
+  observacao text,
+  status text not null default 'nova' check (status in ('nova', 'vista', 'comprada', 'descartada')),
+  criado_em timestamptz not null default now(),
+  unique (produto_id, url, data_busca)
+);
+create index if not exists ofertas_aliexpress_prod on public.ofertas_aliexpress (produto_id, data_busca desc);
+
+-- Grava (ou atualiza) uma oferta encontrada. Calcula preço final por unidade e a economia contra o custo médio.
+create or replace function public.registrar_oferta_aliexpress(p jsonb)
+returns bigint language plpgsql security definer set search_path = public as $$
+declare v_id bigint; v_prod int := (p->>'produto_id')::int; v_qtd numeric := coalesce((p->>'qtd_comprar')::numeric, 1);
+  v_un numeric := coalesce((p->>'unidades_por_item')::numeric, 1); v_preco numeric := (p->>'preco_anuncio')::numeric;
+  v_frete numeric := coalesce((p->>'frete')::numeric, 0); v_desc numeric := coalesce((p->>'descontos')::numeric, 0);
+  v_final numeric; v_custo numeric;
+begin
+  if not eh_dono() then raise exception 'Apenas o dono pode registrar ofertas.'; end if;
+  v_final := coalesce((p->>'preco_final_unit')::numeric, (v_preco * v_qtd + v_frete - v_desc) / nullif(v_qtd * v_un, 0));
+  v_custo := nullif(custo_produto(v_prod), 0);  -- peça: custo médio; kit: soma das peças
+  insert into ofertas_aliexpress (produto_id, data_busca, titulo, loja, url, imagem, metodo, preco_anuncio, qtd_comprar,
+      unidades_por_item, frete, descontos, detalhe_descontos, combo, preco_final_unit, custo_medio_ref, economia_pct, confianca, observacao)
+  values (v_prod, coalesce((p->>'data_busca')::date, current_date), p->>'titulo', p->>'loja', p->>'url', p->>'imagem',
+      coalesce(nullif(p->>'metodo', ''), 'texto'), v_preco, v_qtd, v_un, v_frete, v_desc, p->>'detalhe_descontos', p->>'combo',
+      round(v_final, 4), v_custo, case when v_custo > 0 then round((1 - v_final / v_custo) * 100, 2) end,
+      coalesce(nullif(p->>'confianca', ''), 'media'), p->>'observacao')
+  on conflict (produto_id, url, data_busca) do update set
+    titulo = excluded.titulo, loja = excluded.loja, preco_anuncio = excluded.preco_anuncio, qtd_comprar = excluded.qtd_comprar,
+    unidades_por_item = excluded.unidades_por_item, frete = excluded.frete, descontos = excluded.descontos,
+    detalhe_descontos = excluded.detalhe_descontos, combo = excluded.combo, preco_final_unit = excluded.preco_final_unit,
+    custo_medio_ref = excluded.custo_medio_ref, economia_pct = excluded.economia_pct, confianca = excluded.confianca,
+    observacao = excluded.observacao, imagem = coalesce(excluded.imagem, ofertas_aliexpress.imagem)
+  returning id into v_id;
+  return v_id;
+end $$;
+
 -- =====================================================================
 -- 10. SEGURANÇA (Row Level Security)
 -- =====================================================================
@@ -1078,7 +1143,7 @@ begin
   foreach t in array array['perfis','contas','tarifas','config_geral','conexoes','conexoes_tokens','config_segura',
     'oauth_states','sync_logs','fornecedores','locais','produtos','kit_componentes','estoque_locais','produto_conta',
     'anuncios','movimentos_estoque','vendas','venda_itens','pedidos_externos','pedidos_compra','pedido_compra_itens',
-    'mapeamento_itens_fornecedor','contas_pagar','ocorrencias']
+    'mapeamento_itens_fornecedor','contas_pagar','ocorrencias','ofertas_aliexpress']
   loop
     execute format('alter table public.%I enable row level security', t);
     execute format('drop policy if exists leitura on public.%I', t);
@@ -1090,14 +1155,14 @@ begin
   -- leitura: qualquer usuário logado
   foreach t in array array['perfis','contas','tarifas','config_geral','fornecedores','locais','produtos','kit_componentes',
     'estoque_locais','produto_conta','anuncios','movimentos_estoque','vendas','venda_itens','pedidos_externos',
-    'pedidos_compra','pedido_compra_itens','mapeamento_itens_fornecedor','ocorrencias']
+    'pedidos_compra','pedido_compra_itens','mapeamento_itens_fornecedor','ocorrencias','ofertas_aliexpress']
   loop
     execute format('create policy leitura on public.%I for select to authenticated using (true)', t);
   end loop;
 
   -- escrita: só o dono
   foreach t in array array['contas','tarifas','config_geral','fornecedores','locais','produtos','kit_componentes',
-    'estoque_locais','produto_conta','anuncios','pedidos_compra','pedido_compra_itens','mapeamento_itens_fornecedor','contas_pagar','ocorrencias']
+    'estoque_locais','produto_conta','anuncios','pedidos_compra','pedido_compra_itens','mapeamento_itens_fornecedor','contas_pagar','ocorrencias','ofertas_aliexpress']
   loop
     execute format('create policy dono_escreve on public.%I for all to authenticated using (eh_dono()) with check (eh_dono())', t);
   end loop;
@@ -1128,6 +1193,8 @@ grant execute on function public.receber_pedido_compra(bigint, date, int) to aut
 grant execute on function public.recalcular_custos(boolean) to authenticated;
 grant execute on function public.registrar_ocorrencia(jsonb) to authenticated;
 grant usage, select on sequence public.ocorrencias_id_seq to authenticated;
+grant execute on function public.registrar_oferta_aliexpress(jsonb) to authenticated;
+grant usage, select on sequence public.ofertas_aliexpress_id_seq to authenticated;
 grant execute on function public.custo_pecas_do_kit(int, numeric) to authenticated;
 grant execute on function public.gerar_contas_pagar(bigint) to authenticated;
 grant execute on function public.eh_dono() to authenticated;

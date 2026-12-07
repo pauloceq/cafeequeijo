@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { supabase } from '../supabase'
+import { LIMITE_OFERTA } from './OfertasAliExpress'
 import { useAuth } from '../auth'
 import { Aviso, Carregando, Cartao, Pagina, Selo, useDados, Vazio } from '../components/ui'
 import { ok } from '../lib/erros'
@@ -20,7 +21,7 @@ export default function Painel() {
     const inicioMesPassado = d.toISOString().slice(0, 10)
     const inicioCarga = `${[inicioMesPassado, `${hoje.slice(0, 4)}-01-01`].sort()[0]}T00:00:00-03:00`
     const base = await carregarBase({ tarifas: ehDono, config: true, produtoConta: ehDono })
-    const [vendasMes, compras, prejuizo, pagar, aLiberar] = await Promise.all([
+    const [vendasMes, compras, prejuizo, pagar, aLiberar, ofertas] = await Promise.all([
       buscarTudo(() => supabase.from('vw_vendas').select('id,data,conta_id,status,receita,lucro,liquido_previsto').gte('data', inicioCarga).eq('status', 'concluida')),
       supabase.from('pedidos_compra').select('id,status,data_pedido,previsao_chegada,fornecedores(nome),numero_externo')
         .in('status', ['rascunho', 'enviado']).order('previsao_chegada', { nullsFirst: false }).then(ok),
@@ -33,9 +34,13 @@ export default function Painel() {
       ehDono ? buscarTudo(() => supabase.from('vw_vendas').select('id,data,liquido_previsto,previsao_recebimento')
         .eq('status', 'concluida').is('valor_recebido', null)
         .gte('previsao_recebimento', hoje)) : [],
+      // ofertas novas do AliExpress bem abaixo do custo médio (monitor diário)
+      ehDono ? supabase.from('ofertas_aliexpress').select('id,produto_id,preco_final_unit,economia_pct,produtos(sku,nome)')
+        .eq('status', 'nova').gte('economia_pct', LIMITE_OFERTA).order('economia_pct', { ascending: false }).limit(50)
+        .then((r) => r.data || []) : [],
     ])
     return { tarifas: [], produtoConta: [], ...base, vendasMes: vendasMes.filter((v) => new Date(v.data) >= new Date(inicioMes)), vendasPeriodo: vendasMes, inicioMesPassado, inicioMes,
-      compras, prejuizo, pagar, aLiberar, inicioDia: new Date(`${hoje}T00:00:00-03:00`), carregadoComoDono: ehDono }
+      compras, prejuizo, pagar, aLiberar, ofertas, inicioDia: new Date(`${hoje}T00:00:00-03:00`), carregadoComoDono: ehDono }
   }, [ehDono])
 
   if (carregando) return <Pagina titulo="Painel"><Carregando /></Pagina>
@@ -55,7 +60,7 @@ export default function Painel() {
   })
   const totP = { q: noPeriodo.length, fat: somaP(noPeriodo, 'receita'), liq: somaP(noPeriodo, 'liquido_previsto'), luc: somaP(noPeriodo, 'lucro') }
 
-  const { contas, produtos, vendasMes, compras, prejuizo, pagar, aLiberar = [], inicioDia, tarifas, config, produtoConta, carregadoComoDono } = dados
+  const { contas, produtos, vendasMes, compras, prejuizo, pagar, aLiberar = [], ofertas = [], inicioDia, tarifas, config, produtoConta, carregadoComoDono } = dados
   const porConta = contas.map((c) => {
     const mes = vendasMes.filter((v) => v.conta_id === c.id)
     const dia = mes.filter((v) => new Date(v.data) >= inicioDia)
@@ -173,7 +178,18 @@ export default function Painel() {
 
         {ehDono && (
           <Cartao titulo="Alertas">
-            {!alertasPreco.length && !prejuizo.length && !pagar.length && <Vazio>Nenhum alerta. 🎉</Vazio>}
+            {!alertasPreco.length && !prejuizo.length && !pagar.length && !ofertas.length && <Vazio>Nenhum alerta. 🎉</Vazio>}
+            {ofertas.length > 0 && (
+              <>
+                <h3>🛍️ Ofertas no AliExpress abaixo do custo médio</h3>
+                <ul className="lista">
+                  {Object.values(ofertas.reduce((a, o) => { (a[o.produto_id] ||= o); return a }, {})).slice(0, 8).map((o) => (
+                    <li key={o.id}><b>{o.produtos?.sku}</b> {o.produtos?.nome}: {moeda(o.preco_final_unit)}/un — <span className="pos">{pct(o.economia_pct)} mais barato</span></li>
+                  ))}
+                </ul>
+                <Link to="/ofertas" className="botao">Ver {ofertas.length} oferta{ofertas.length > 1 ? 's' : ''}</Link>
+              </>
+            )}
             {alertasPreco.length > 0 && (
               <>
                 <h3>Anúncios abaixo do preço mínimo (dão prejuízo)</h3>
