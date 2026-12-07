@@ -96,6 +96,37 @@ Repetir é seguro (mesma conta+pedido+tipo só atualiza). Cancelamento/devoluç�
 - **Amazon:** events-view com TRANSACTION_TYPE "Reembolso" (ou A-to-z/chargeback → reclamacao); motivo não vem no extrato.
 - **Shopee:** colunas "Status do pedido"/"Cancelar Motivo"/"Status da Devolução / Reembolso" do relatório de pedidos.
 
+## Monitor de ofertas do AliExpress (todo dia de manhã)
+Objetivo: achar, para CADA produto ativo, a forma mais barata de comprar de novo no AliExpress e avisar o Paulo quando o
+preço final por unidade ficar **10% ou mais abaixo do custo médio** (`custo_produto(id)`; a página e o Painel usam esse limite).
+- Navegador: o Chrome do computador do Paulo com o AliExpress logado (conta paulo.junio.rodrigues; em 06/12 era o deviceId
+  f52811bb-…). Aba nova só sua; não compre nada, não adicione ao carrinho, não resgate cupons, não fale com vendedores.
+- Lista de produtos: `vw_produtos` com `ativo` e `ali_monitorar` (padrão true). Peças e kits que se compram prontos no
+  AliExpress (packs da Icafilas etc.). Kits montados pelo Paulo (ex.: café+leite+tamper) não precisam de busca própria:
+  as peças já são vigiadas. Ordem: primeiro os que mais vendem nos últimos 60 dias e os abaixo do estoque mínimo.
+- Referência de cada produto: a última compra no AliExpress (`pedido_compra_itens` → descricao_externa, variacao_externa,
+  preco_original e o pedido em `pedidos_compra.numero_externo`). A FOTO do item vem da página de pedidos do AliExpress
+  (/p/order/index.html ou o detalhe do pedido). Guarde em `produtos.ali_busca` (termo curto em inglês/português que funciona)
+  e `produtos.ali_imagem` (URL da foto) para as próximas execuções.
+- Para cada produto:
+  1. **Mesmo anúncio da última compra** (pelo detalhe do pedido → link do produto): preço atual da mesma variação.
+  2. **Busca por texto** (aliexpress.com/w/wholesale-<termo>.html, ordenar por preço/mais vendidos) e **busca pela foto**
+     (ícone da câmera na busca; dá para enviar a foto por JavaScript: baixar a imagem como blob, montar um File e colocá-lo
+     no input[type=file] da busca por imagem com DataTransfer, disparando "change"). Abrir os 3–5 candidatos mais baratos.
+  3. Em cada anúncio: confira pela FOTO e pela descrição se é a MESMA peça (medida 51/53/58 mm, material, quantidade no pack,
+     variação). Marque `confianca` 'alta' (igual), 'media' (muito parecido) ou 'baixa' (talvez). Não grave peças diferentes.
+  4. Calcule o preço final por unidade, considerando: cupons da loja e do AliExpress visíveis na página ("R$ X de desconto
+     acima de R$ Y"), "Compre mais, economize" / desconto por quantidade (teste 1, 5, 10 e 20 un — compras do Paulo costumam
+     ser de 10 a 20), frete (grátis acima de valor?), combos/"Ofertas combinadas" com outros produtos da loja que ele também
+     vende, moedas. Use a quantidade que der o melhor preço unitário dentro de um lote realista (até ~20 un ou o consumo de
+     2 meses). Packs: `unidades_por_item` = peças por item.
+  5. Grave com `POST /rest/v1/rpc/registrar_oferta_aliexpress` `{p:{produto_id, titulo, loja, url, imagem, metodo
+     ('texto'|'imagem'|'loja'), preco_anuncio, qtd_comprar, unidades_por_item, frete, descontos, detalhe_descontos, combo,
+     confianca, observacao}}` — a função calcula `preco_final_unit` e `economia_pct` contra o custo médio. Grave a melhor
+     oferta de cada método (mesmo as que não são alerta: servem de histórico). Repetir no mesmo dia só atualiza.
+- No fim: lista curta para o Paulo com as ofertas de 10%+ (produto, preço/un, economia, o que é preciso fazer — ex.: levar
+  10 un e usar o cupom de R$ 15 —, link) e notificação no celular. Se não houver nenhuma, diga só isso em uma linha.
+
 ## Depois de lançar
 - Conferir contagens e totais por conta contra a fonte.
 - Embalagem/etiqueta: R$ 0,50 por venda (já é o padrão em config_geral).
