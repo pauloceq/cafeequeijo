@@ -16,7 +16,7 @@ const STATUS = { nova: ['Nova', 'neg'], vista: ['Vista', 'aviso'], comprada: ['C
 const CONF = { alta: ['mesma peça', 'ok'], media: ['provável', 'aviso'], baixa: ['conferir foto', 'neutro'] }
 
 export default function OfertasAliExpress() {
-  const [f, setF] = useState({ dias: 7, so: 'alertas', status: 'abertas', busca: '' })
+  const [f, setF] = useState({ dias: 7, so: 'todas', status: 'abertas', busca: '' })
   const acao = useAcao()
   const { dados, erro, carregando, recarregar } = useDados(async () => {
     const [ofertas, produtos] = await Promise.all([
@@ -79,8 +79,8 @@ export default function OfertasAliExpress() {
 
           <div className="filtros">
             <select value={f.so} onChange={(e) => setF({ ...f, so: e.target.value })} aria-label="Mostrar">
+              <option value="todas">Todos os produtos</option>
               <option value="alertas">Só alertas ({LIMITE_OFERTA}%+ mais barato)</option>
-              <option value="todas">Todas as ofertas encontradas</option>
             </select>
             <select value={f.status} onChange={(e) => setF({ ...f, status: e.target.value })} aria-label="Situação">
               <option value="abertas">Novas e vistas</option>
