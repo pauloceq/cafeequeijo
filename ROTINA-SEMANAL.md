@@ -127,11 +127,26 @@ preço final por unidade ficar **10% ou mais abaixo do custo médio** (`custo_pr
      parecidos; leia os links `a[href*="/item/"]`). Abrir os 3–5 candidatos mais baratos.
   3. Em cada anúncio: confira pela FOTO e pela descrição se é a MESMA peça (medida 51/53/58 mm, material, quantidade no pack,
      variação). Marque `confianca` 'alta' (igual), 'media' (muito parecido) ou 'baixa' (talvez). Não grave peças diferentes.
+     **Regra do Paulo (08/12): tem que ser EXATAMENTE o mesmo produto.** Peça "parecida" não entra no ranking nem nas
+     oportunidades. Confira material de cada parte (ex.: as cápsulas plásticas Icafilas que ele vende têm filtro de INOX;
+     genéricas como Imellow têm filtro de plástico = produto diferente), marca, o que vem no kit (com/sem tampa, colher,
+     spray — "Set of 2" ≠ "Set of 3") e cor (outra cor do mesmo anúncio também é dúvida). Na dúvida, NÃO ranqueie: mande
+     numa seção separada "Preciso que você confirme" (produto, o que muda, preço/un, link) e pergunte ao Paulo.
+     Ofertas com `status` 'descartada' no painel (ex.: Imellow 4000583140596) não voltam ao relatório.
   4. Calcule o preço final por unidade, considerando: cupons da loja e do AliExpress visíveis na página ("R$ X de desconto
      acima de R$ Y"), "Compre mais, economize" / desconto por quantidade (teste 1, 5, 10 e 20 un — compras do Paulo costumam
      ser de 10 a 20), frete (grátis acima de valor?), combos/"Ofertas combinadas" com outros produtos da loja que ele também
      vende, moedas. Use a quantidade que der o melhor preço unitário dentro de um lote realista (até ~20 un ou o consumo de
      2 meses). Packs: `unidades_por_item` = peças por item.
+     Erros de 08/12 a não repetir:
+     - **Frete pela quantidade real do lote:** mude a quantidade na página (campo "Quantidade" do produto, NÃO os do
+       carrinho lateral) e leia "Padrão: R$ …" de novo — na Tech Club o frete era R$ 49,06 com 1 un e R$ 150,31 com 30.
+     - **"Combos de ofertas"** (área de recomendações → página BundleDeals): o mesmo item pode sair mais barato lá
+       (ex.: cesta dalinwell 2 copos R$ 12,99 + R$ 20 de desconto levando 10 + cupom R$ 12). Veja também os cupons de
+       código dessa página (TDP1 R$ 12 em R$ 95, TDP2 R$ 25 em R$ 200…).
+     - **Cashback Méliuz:** o Paulo sempre compra pelo Méliuz (10% em 08/12; confirme o % do dia se der). Desconte sobre o
+       valor dos produtos após cupons (sem frete/ICMS) e mostre o total do checkout e o cashback separadamente.
+     - Impostos: até US$ 50 só ICMS (~20,6%); acima disso II 60% + ICMS — não monte lote que passe de US$ 50.
   5. Grave com `POST /rest/v1/rpc/registrar_oferta_aliexpress` `{p:{produto_id, titulo, loja, url, imagem, metodo
      ('texto'|'imagem'|'loja'), preco_anuncio, qtd_comprar, unidades_por_item, frete, descontos, detalhe_descontos, combo,
      confianca, observacao}}` — a função calcula `preco_final_unit` e `economia_pct` contra o custo médio. Grave a melhor
