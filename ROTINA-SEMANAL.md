@@ -154,6 +154,18 @@ preço final por unidade ficar **10% ou mais abaixo do custo médio** (`custo_pr
 - No fim: lista curta para o Paulo com as ofertas de 10%+ (produto, preço/un, economia, o que é preciso fazer — ex.: levar
   10 un e usar o cupom de R$ 15 —, link) e notificação no celular. Se não houver nenhuma, diga só isso em uma linha.
 
+## Recebimentos (conciliação do "A receber" do Financeiro) — toda execução
+O "A receber" soma as vendas concluídas sem `valor_recebido`. Sem conciliar, ele só cresce (em 08/12 mostrava R$ 5.200
+na Amazon 1). A cada execução:
+- **Mercado Livre:** para cada venda pendente da conta, abrir `/vendas/<id>/detalhe` (fetch na mesma origem) e ler o fim:
+  "Este dinheiro já está disponível…" → PATCH em vendas `valor_recebido` = "Total R$ X" e `data_recebimento` = previsão
+  (ou hoje, se a previsão for futura); "Você pode usar o dinheiro a partir de D de mês" → PATCH `previsao_recebimento`.
+  O ML libera ~28 dias após a venda (contas ML com `dias_liberacao` = 28).
+- **Amazon:** relatório de transações (Pagamentos → Relatórios → Transações): linhas "Pedido" com "Status da transação"
+  Liberado + "Data de liberação" → recebido. Sem acesso ao Seller Central, vendas com previsão já vencida são marcadas
+  como recebidas pelo líquido previsto (a Amazon repassa sozinha).
+- **Shopee:** Minha Renda → "Liberado" por pedido.
+
 ## Depois de lançar
 - Conferir contagens e totais por conta contra a fonte.
 - Embalagem/etiqueta: R$ 0,50 por venda (já é o padrão em config_geral).
