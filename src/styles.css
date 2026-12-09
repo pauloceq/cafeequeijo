@@ -407,3 +407,5 @@ a.numero:hover { border-color: var(--texto-2); }
   .oferta img { width: 64px; height: 64px; }
   .oferta .acoes .botao { flex: 1 1 auto; text-align: center; }
 }
+
+.numero small.por-conta { display: block; margin-top: 2px; font-size: .72rem; line-height: 1.3; }
