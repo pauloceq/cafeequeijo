@@ -19,11 +19,13 @@ export default function OfertasAliExpress() {
   const [f, setF] = useState({ dias: 7, so: 'todas', status: 'abertas', busca: '' })
   const acao = useAcao()
   const { dados, erro, carregando, recarregar } = useDados(async () => {
-    const [ofertas, produtos] = await Promise.all([
+    const [ofertas, produtos, config] = await Promise.all([
       ok(await supabase.from('ofertas_aliexpress').select('*').gte('data_busca', diasAtras(f.dias)).order('data_busca', { ascending: false }).order('economia_pct', { ascending: false })),
       ok(await supabase.from('vw_produtos').select('id,sku,nome,tipo,custo,estoque_real,estoque_minimo,ativo')),
+      // se a coluna ainda não existir no banco, o cartão só não aparece
+      supabase.from('config_geral').select('meliuz_cashback_pct,meliuz_cashback_normal_pct,meliuz_cashback_max,meliuz_atualizado_em').eq('id', 1).maybeSingle().then((r) => r.data),
     ])
-    return { ofertas, produtos }
+    return { ofertas, produtos, config }
   }, [f.dias])
 
   const r = useMemo(() => {
@@ -75,6 +77,23 @@ export default function OfertasAliExpress() {
             <div className="numero"><span>Ofertas novas</span><b>{r.novas}</b><small>{LIMITE_OFERTA}%+ abaixo do custo</small></div>
             <div className="numero"><span>Maior economia</span><b>{pct(r.economiaMax)}</b><small>no período</small></div>
             <div className="numero"><span>Última busca</span><b>{r.ultima ? dataBR(r.ultima) : "—"}</b><small>{r.produtosHoje} produtos hoje</small></div>
+            {dados.config?.meliuz_cashback_pct != null && (() => {
+              const c = dados.config
+              const hoje = c.meliuz_atualizado_em === hojeISO()
+              const promo = c.meliuz_cashback_normal_pct != null && Number(c.meliuz_cashback_pct) > Number(c.meliuz_cashback_normal_pct)
+              return (
+                <a className="numero" href="https://www.meliuz.com.br/desconto/cupom-aliexpress" target="_blank" rel="noreferrer"
+                  title="Abrir a página do AliExpress no Méliuz">
+                  <span>Cashback Méliuz {hoje ? 'hoje' : `em ${dataBR(c.meliuz_atualizado_em)}`}</span>
+                  <b className={promo ? 'pos' : undefined}>{pct(c.meliuz_cashback_pct)}</b>
+                  <small>
+                    {promo ? `era ${pct(c.meliuz_cashback_normal_pct)}` : 'no AliExpress'}
+                    {c.meliuz_cashback_max ? ` · máx. ${moeda(c.meliuz_cashback_max)}/pedido` : ''}
+                    {!hoje && c.meliuz_atualizado_em ? ' · desatualizado' : ''}
+                  </small>
+                </a>
+              )
+            })()}
           </div>
 
           <div className="filtros">

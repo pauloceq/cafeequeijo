@@ -1087,6 +1087,12 @@ alter table public.produtos add column if not exists ali_busca text;          --
 alter table public.produtos add column if not exists ali_imagem text;         -- foto de referência (url) para a busca por imagem
 alter table public.produtos add column if not exists ali_monitorar boolean not null default true;
 
+-- Cashback do Méliuz no AliExpress (a rotina diária lê em meliuz.com.br/desconto/cupom-aliexpress e grava aqui)
+alter table public.config_geral add column if not exists meliuz_cashback_pct numeric(6,2);   -- % do dia (ex.: 8)
+alter table public.config_geral add column if not exists meliuz_cashback_normal_pct numeric(6,2); -- % "era" (fora da promoção)
+alter table public.config_geral add column if not exists meliuz_cashback_max numeric(10,2);  -- teto por pedido (R$)
+alter table public.config_geral add column if not exists meliuz_atualizado_em date;
+
 create table if not exists public.ofertas_aliexpress (
   id bigserial primary key,
   produto_id int not null references public.produtos (id) on delete cascade,

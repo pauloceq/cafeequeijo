@@ -144,13 +144,24 @@ preço final por unidade ficar **10% ou mais abaixo do custo médio** (`custo_pr
      - **"Combos de ofertas"** (área de recomendações → página BundleDeals): o mesmo item pode sair mais barato lá
        (ex.: cesta dalinwell 2 copos R$ 12,99 + R$ 20 de desconto levando 10 + cupom R$ 12). Veja também os cupons de
        código dessa página (TDP1 R$ 12 em R$ 95, TDP2 R$ 25 em R$ 200…).
-     - **Cashback Méliuz:** o Paulo sempre compra pelo Méliuz (10% em 08/12; confirme o % do dia se der). Desconte sobre o
-       valor dos produtos após cupons (sem frete/ICMS) e mostre o total do checkout e o cashback separadamente.
+     - **Cashback Méliuz:** o Paulo sempre compra pelo Méliuz. TODO DIA, antes de calcular, abra
+       https://www.meliuz.com.br/desconto/cupom-aliexpress (só leitura, não clique em "Ativar") e leia o % do dia
+       ("Ativar 8% de cashback"), o % normal ("era 1,9%") e o teto ("cashback máximo por pedido … R$150,00").
+       Em 08/12 era 10%; em 10/12, 8% (era 1,9%), máx. R$ 150/pedido. Grave no painel (aparece no cartão "Cashback Méliuz"
+       da página Ofertas): `PATCH /rest/v1/config_geral?id=eq.1` com `{meliuz_cashback_pct, meliuz_cashback_normal_pct,
+       meliuz_cashback_max, meliuz_atualizado_em:'AAAA-MM-DD'}`. Use ESSE % nos cálculos: desconte sobre o valor dos
+       produtos após cupons (sem frete/ICMS), limitado ao teto por pedido, e mostre o total do checkout e o cashback
+       separadamente. Se a página não abrir, use o último % gravado e diga isso no relatório.
      - Impostos: até US$ 50 só ICMS (~20,6%); acima disso II 60% + ICMS — não monte lote que passe de US$ 50.
   5. Grave com `POST /rest/v1/rpc/registrar_oferta_aliexpress` `{p:{produto_id, titulo, loja, url, imagem, metodo
      ('texto'|'imagem'|'loja'), preco_anuncio, qtd_comprar, unidades_por_item, frete, descontos, detalhe_descontos, combo,
      confianca, observacao}}` — a função calcula `preco_final_unit` e `economia_pct` contra o custo médio. Grave a melhor
      oferta de cada método (mesmo as que não são alerta: servem de histórico). Repetir no mesmo dia só atualiza.
+     **Foto sempre (pedido do Paulo, 10/12):** toda oferta vai com `imagem` = foto da VARIAÇÃO escolhida (a miniatura do
+     botão da variação: `[class*="sku-item--image"] img` cujo `alt` é o nome da variação), em tamanho cheio — tire o
+     sufixo de miniatura (`_220x220q75.jpg_.avif` etc.) e deixe só `https://ae-pic-a1.aliexpress-media.com/kf/<id>.jpg`.
+     Se o anúncio não tiver foto por variação, use a principal (`meta[property="og:image"]`). Nunca grave oferta sem
+     `imagem`; no fim confira `ofertas_aliexpress?imagem=is.null` e preencha as que faltarem.
 - No fim: lista curta para o Paulo com as ofertas de 10%+ (produto, preço/un, economia, o que é preciso fazer — ex.: levar
   10 un e usar o cupom de R$ 15 —, link) e notificação no celular. Se não houver nenhuma, diga só isso em uma linha.
 
