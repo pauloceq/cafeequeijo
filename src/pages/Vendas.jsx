@@ -26,7 +26,7 @@ const ATALHOS = [['hoje', 'Hoje'], ['d7', '7 dias'], ['mes', 'Este mês'], ['mes
 export default function Vendas() {
   const { ehDono } = useAuth()
   const [params] = useSearchParams()
-  const [filtro, setFiltro] = useState({ de: hojeISO().slice(0, 8) + '01', ate: hojeISO(), conta: params.get('conta') || '', status: '' })
+  const [filtro, setFiltro] = useState({ de: params.get('busca') ? somarDias(hojeISO(), -180) : hojeISO().slice(0, 8) + '01', ate: hojeISO(), conta: params.get('conta') || '', status: '' })
   const [busca, setBusca] = useState(params.get('busca') || '')
   const [nova, setNova] = useState(false)
   const [cancelando, setCancelando] = useState(null)
