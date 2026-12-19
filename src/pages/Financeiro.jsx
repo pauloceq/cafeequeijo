@@ -4,10 +4,19 @@ import { Abas, Aviso, Barra, Campo, Carregando, Cartao, Mensagens, Modal, Num, P
 import { ok } from '../lib/erros'
 import { buscarTudo, carregarBase } from '../lib/base'
 import { acharCabecalho, acharColuna, lerArquivo } from '../lib/planilha'
-import { dataBR, hojeISO, lerData, lerNumero, moeda } from '../lib/formato'
+import { dataBR, hojeISO, lerData, lerNumero, moeda, somarDias } from '../lib/formato'
 
 const d = (iso) => (iso ? dataBR(iso + 'T12:00') : '—')
-const diasAtras = (n) => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10)
+// sempre no calendário de Brasília (toISOString() vira o dia seguinte depois das 21h)
+const diasAtras = (n) => somarDias(hojeISO(), -n)
+const isoLocal = (dt) => `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`
+/** Mesmo dia do mês i meses depois; se o mês não tiver esse dia (31/02), usa o último dia. */
+function somarMeses(iso, i) {
+  const [a, m, dia] = iso.split('-').map(Number)
+  const alvo = new Date(a, m - 1 + i, 1)
+  const ultimo = new Date(alvo.getFullYear(), alvo.getMonth() + 1, 0).getDate()
+  return isoLocal(new Date(alvo.getFullYear(), alvo.getMonth(), Math.min(dia, ultimo)))
+}
 
 export default function Financeiro() {
   const [aba, setAba] = useState('fluxo')
@@ -117,24 +126,34 @@ function Fluxo() {
 }
 
 function Receber() {
-  const { dados, erro, carregando } = useFinanceiro()
+  const { dados, erro, carregando, recarregar } = useFinanceiro()
+  const acao = useAcao()
+  const recebido = (v) => acao.executar(async () => {
+    ok(await supabase.from('vendas').update({ valor_recebido: Math.round(Number(v.liquido_previsto) * 100) / 100, data_recebimento: hojeISO() }).eq('id', v.id))
+    recarregar()
+  }, `Venda ${v.codigo_externo || '#' + v.id} marcada como recebida (${moeda(v.liquido_previsto)}).`)
   if (carregando) return <Carregando />
   if (erro) return <Aviso tipo="erro">{erro}</Aviso>
   const porConta = {}
   for (const v of dados.receber) (porConta[v.conta_nome] ||= []).push(v)
+  const total = dados.receber.reduce((s, v) => s + Number(v.liquido_previsto), 0)
+  const atrasadas = dados.receber.filter((v) => v.previsao_recebimento && v.previsao_recebimento < hojeISO())
   return (
     <>
+      <Mensagens acao={acao} />
       <div className="numeros">
+        <div className="numero"><span>Total a receber</span><b>{moeda(total)}</b><small>{dados.receber.length} venda(s){atrasadas.length ? ` · ${atrasadas.length} com data passada` : ''}</small></div>
         {Object.entries(porConta).map(([c, l]) => <div className="numero" key={c}><span>{c}</span><b>{moeda(l.reduce((s, v) => s + Number(v.liquido_previsto), 0))}</b><small>{l.length} venda(s)</small></div>)}
       </div>
       {!dados.receber.length ? <Vazio>Nada a receber. Marque os recebimentos na aba Conciliação.</Vazio> : (
         <div className="tabela-rolagem">
           <table className="tabela compacta">
-            <thead><tr><th>Liberação prevista</th><th>Conta</th><th>Pedido</th><th>Itens</th><th className="num">Líquido previsto</th></tr></thead>
+            <thead><tr><th>Liberação prevista</th><th>Conta</th><th>Pedido</th><th>Itens</th><th className="num">Líquido previsto</th><th /></tr></thead>
             <tbody>
               {[...dados.receber].sort((a, b) => (a.previsao_recebimento || '').localeCompare(b.previsao_recebimento || '')).map((v) => (
                 <tr key={v.id} className={v.previsao_recebimento < hojeISO() ? 'atrasado' : ''}>
                   <td>{d(v.previsao_recebimento)}</td><td>{v.conta_nome}</td><td>{v.codigo_externo || '#' + v.id}</td><td>{v.itens_resumo}</td><td className="num">{moeda(v.liquido_previsto)}</td>
+                  <td><button className="link" disabled={acao.ocupado} onClick={() => recebido(v)} title="Marca como recebido pelo valor previsto, hoje">✓ recebido</button></td>
                 </tr>
               ))}
             </tbody>
@@ -195,8 +214,7 @@ function Pagar() {
                 if (!nova.descricao || !nova.valor) throw new Error('Preencha descrição e valor.')
                 const n = Math.max(1, nova.parcelas)
                 const linhas = Array.from({ length: n }, (_, i) => {
-                  const v = new Date(nova.vencimento + 'T12:00'); v.setMonth(v.getMonth() + i)
-                  return { descricao: nova.descricao, valor: nova.valor, vencimento: v.toISOString().slice(0, 10), categoria: nova.categoria || 'despesa', parcela: n > 1 ? `${i + 1}/${n}` : null }
+                  return { descricao: nova.descricao, valor: nova.valor, vencimento: somarMeses(nova.vencimento, i), categoria: nova.categoria || 'despesa', parcela: n > 1 ? `${i + 1}/${n}` : null }
                 })
                 ok(await supabase.from('contas_pagar').insert(linhas)); setNova(null); recarregar()
               })}>Salvar</button>
@@ -214,7 +232,7 @@ const AP_DATA = ['money_release_date', 'data de liberacao', 'data de lancamento'
 
 function Conciliacao() {
   const base = useDados(() => carregarBase({ produtos: false }))
-  const [f, setF] = useState({ de: new Date(Date.now() - 60 * 864e5).toISOString().slice(0, 10), ate: hojeISO(), conta: '', so: 'diferenca' })
+  const [f, setF] = useState({ de: diasAtras(60), ate: hojeISO(), conta: '', so: 'diferenca' })
   const acao = useAcao()
   const [imp, setImp] = useState(null)
   const { dados, erro, carregando, recarregar } = useDados(async () => {
@@ -262,9 +280,12 @@ function Conciliacao() {
       for (let i = 0; i < cods.length; i += 200) {
         vendas.push(...ok(await supabase.from('vendas').select('id,codigo_externo').eq('conta_id', Number(f.conta)).in('codigo_externo', cods.slice(i, i + 200))))
       }
-      for (const v of vendas) {
-        const s = imp.soma[v.codigo_externo]
-        ok(await supabase.from('vendas').update({ valor_recebido: Math.round(s.valor * 100) / 100, data_recebimento: s.data ? s.data.toISOString().slice(0, 10) : hojeISO() }).eq('id', v.id))
+      // grava em lotes paralelos de 10 (antes era uma por vez)
+      for (let i = 0; i < vendas.length; i += 10) {
+        await Promise.all(vendas.slice(i, i + 10).map(async (v) => {
+          const s = imp.soma[v.codigo_externo]
+          ok(await supabase.from('vendas').update({ valor_recebido: Math.round(s.valor * 100) / 100, data_recebimento: s.data ? isoLocal(s.data) : hojeISO() }).eq('id', v.id))
+        }))
       }
       setImp(null); recarregar()
       return { ok: vendas.length, total: cods.length }
