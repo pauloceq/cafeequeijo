@@ -1,7 +1,8 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import { supabase } from '../supabase'
 import { Aviso, Campo, Carregando, Cartao, Mensagens, Modal, Num, Pagina, Selo, useAcao, useDados, Vazio } from '../components/ui'
-import { buscarTudo, carregarBase } from '../lib/base'
+import { carregarBase } from '../lib/base'
 import { ok } from '../lib/erros'
 import { hojeISO, moeda, pct } from '../lib/formato'
 
@@ -80,14 +81,25 @@ export default function Ocorrencias() {
   const [f, setF] = useState({ de: diasAtras(89), ate: hojeISO(), conta: '', tipo: '', status: '' })
   const [ed, setEd] = useState(null)
   const acao = useAcao()
+  // vindo da tela Vendas ("ocorrência" numa venda): abre o formulário já preenchido
+  const [params, setParams] = useSearchParams()
+  useEffect(() => {
+    if (params.get('nova') !== '1') return
+    setEd({ data: hojeISO(), tipo: 'reclamacao', status: 'aberta', produto_voltou: true, conta_id: params.get('conta') || '',
+      codigo_externo: params.get('pedido') || '', produto: params.get('produto') || '', valor: Number(params.get('valor')) || '' })
+    setParams({}, { replace: true })
+  }, [params, setParams])
   const base = useDados(() => carregarBase({ produtos: false }))
   const { dados, erro, carregando, recarregar } = useDados(async () => {
-    const [lista, vendas] = await Promise.all([
+    // só a contagem de vendas do período (para a % de ocorrências), sem baixar as vendas
+    let qv = supabase.from('vendas').select('id', { count: 'exact', head: true }).gte('data', `${f.de}T00:00:00-03:00`).lte('data', `${f.ate}T23:59:59-03:00`)
+    if (f.conta) qv = qv.eq('conta_id', Number(f.conta))
+    const [lista, contagem] = await Promise.all([
       ok(await supabase.from('ocorrencias').select('*').gte('data', f.de).lte('data', f.ate).order('data', { ascending: false }).order('id', { ascending: false })),
-      buscarTudo(() => supabase.from('vendas').select('id,conta_id').gte('data', `${f.de}T00:00:00-03:00`).lte('data', `${f.ate}T23:59:59-03:00`)),
+      qv,
     ])
-    return { lista, vendas }
-  }, [f.de, f.ate])
+    return { lista, nVendas: contagem.count || 0 }
+  }, [f.de, f.ate, f.conta])
 
   const contas = base.dados?.contas || []
   const conta = (id) => contas.find((c) => c.id === id) || { nome: '?' }
@@ -95,10 +107,11 @@ export default function Ocorrencias() {
   const r = useMemo(() => {
     if (!dados) return null
     const lista = dados.lista.filter((o) => (!f.conta || o.conta_id === Number(f.conta)) && (!f.tipo || o.tipo === f.tipo) && (!f.status || o.status === f.status))
-    const nVendas = dados.vendas.filter((v) => !f.conta || v.conta_id === Number(f.conta)).length
+    const nVendas = dados.nVendas
+    const daLoja = dados.lista.filter((o) => !f.conta || o.conta_id === Number(f.conta)).length
     const por = (k) => lista.reduce((a, o) => { const x = typeof k === 'function' ? k(o) : o[k]; a[x] = (a[x] || 0) + 1; return a }, {})
     return {
-      lista, nVendas,
+      lista, nVendas, daLoja,
       abertas: lista.filter((o) => o.status === 'aberta' || o.status === 'em_andamento').length,
       prejuizo: lista.reduce((s, o) => s + Number(o.prejuizo || 0), 0),
       porTipo: por('tipo'), porConta: por('conta_id'),
@@ -146,7 +159,7 @@ export default function Ocorrencias() {
       {r && (
         <>
           <div className="numeros">
-            <div className="numero"><span>Ocorrências</span><b>{r.lista.length}</b><small>{r.nVendas ? pct(r.lista.length / r.nVendas * 100) + ' das vendas do período' : '—'}</small></div>
+            <div className="numero"><span>Ocorrências</span><b>{r.lista.length}</b><small>{r.nVendas ? pct(r.daLoja / r.nVendas * 100) + ` das ${r.nVendas} vendas do período${f.conta ? ' da loja' : ''}` : '—'}</small></div>
             <div className="numero"><span>Em aberto</span><b className={r.abertas ? 'neg' : ''}>{r.abertas}</b><small>aguardando ação</small></div>
             <div className="numero"><span>Devoluções</span><b>{r.porTipo.devolucao || 0}</b><small>{r.porTipo.cancelamento || 0} cancelamento(s)</small></div>
             <div className="numero"><span>Prejuízo registrado</span><b className={r.prejuizo ? 'neg' : ''}>{moeda(r.prejuizo)}</b><small>frete de volta, produto perdido…</small></div>
@@ -162,7 +175,7 @@ export default function Ocorrencias() {
                     <div key={o.id} className={`ocorrencia status-${o.status}`}>
                       <div className="ocorrencia-topo">
                         <span><Selo tipo={TIPOS[o.tipo][1]}>{TIPOS[o.tipo][0]}</Selo> <span className="bolinha" style={{ background: c.cor }} /><b>{c.nome}</b></span>
-                        <span className="dica">{dataBR(o.data)}{o.codigo_externo ? ` · pedido ${o.codigo_externo}` : ''}</span>
+                        <span className="dica">{dataBR(o.data)}{o.codigo_externo && <> · pedido <Link to={`/vendas?busca=${encodeURIComponent(o.codigo_externo)}`}>{o.codigo_externo}</Link></>}</span>
                       </div>
                       <div className="ocorrencia-corpo">
                         <div><b>{o.motivo || 'Motivo não informado'}</b>{o.produto && <div className="dica">{o.produto}{Number(o.valor) ? ` · ${moeda(o.valor)}` : ''}</div>}

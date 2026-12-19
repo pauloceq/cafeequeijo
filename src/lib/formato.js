@@ -70,3 +70,22 @@ export const MOTIVOS = {
   perda: 'Perda', vencimento: 'Vencimento', inventario: 'Inventário (contagem)', avaria: 'Avaria / quebra',
   consumo: 'Consumo / amostra', outro: 'Outro',
 }
+
+/** "AAAA-MM-DDTHH:mm" no horário de Brasília (para <input type="datetime-local">). */
+export function agoraBrasilia() {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+    .formatToParts(new Date()).map((x) => [x.type, x.value]))
+  return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`
+}
+/** Converte o valor de um datetime-local (Brasília) para ISO; erro claro se estiver vazio. */
+export function brasiliaParaISO(v) {
+  if (!v) throw new Error('Informe a data e a hora.')
+  const d = new Date(`${v.length === 16 ? v + ':00' : v}-03:00`)
+  if (isNaN(d)) throw new Error('Data inválida.')
+  return d.toISOString()
+}
+/** Soma dias a uma data AAAA-MM-DD. */
+export function somarDias(iso, n) {
+  const d = new Date(`${iso}T12:00:00-03:00`); d.setDate(d.getDate() + n)
+  return d.toISOString().slice(0, 10)
+}
