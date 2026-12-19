@@ -125,21 +125,75 @@ export function Passos({ children }) {
   return <ol className="passos">{children}</ol>
 }
 
-/** Carrega dados de forma assíncrona com estado de erro/carregando. */
+// Cache em memória (vale enquanto o app está aberto): ao voltar para uma tela ela aparece na hora
+// com os últimos dados e é atualizada em segundo plano.
+const CACHE = new Map()
+let emCarga = 0
+function marcarCarga(d) {
+  emCarga = Math.max(0, emCarga + d)
+  if (typeof document !== 'undefined') document.body.classList.toggle('carregando-dados', emCarga > 0)
+}
+
+/** Carrega dados de forma assíncrona com estado de erro/carregando.
+ *  - mostra os dados anteriores (cache) enquanto atualiza;
+ *  - ignora respostas antigas se os parâmetros mudarem no meio;
+ *  - `atualizando` indica uma atualização em segundo plano e `atualizadoEm` a hora da última carga. */
 export function useDados(carregar, deps = []) {
-  const [estado, setEstado] = useState({ dados: null, erro: null, carregando: true })
+  const chave = carregar.toString() + '|' + JSON.stringify(deps)
+  const [estado, setEstado] = useState(() => {
+    const c = CACHE.get(chave)
+    return c ? { dados: c.dados, erro: null, carregando: false, atualizando: true, atualizadoEm: c.em }
+      : { dados: null, erro: null, carregando: true, atualizando: false, atualizadoEm: null }
+  })
+  const seq = useRef(0)
   const recarregar = useCallback(async () => {
-    setEstado((s) => ({ ...s, carregando: true, erro: null }))
+    const minha = ++seq.current
+    const c = CACHE.get(chave)
+    setEstado((s) => {
+      const dados = s.dados ?? c?.dados ?? null
+      return { ...s, dados, carregando: !dados, atualizando: !!dados, erro: null }
+    })
+    marcarCarga(1)
     try {
       const dados = await carregar()
-      setEstado({ dados, erro: null, carregando: false })
+      if (minha !== seq.current) return
+      const em = new Date()
+      CACHE.set(chave, { dados, em })
+      setEstado({ dados, erro: null, carregando: false, atualizando: false, atualizadoEm: em })
     } catch (e) {
-      setEstado({ dados: null, erro: mensagemErro(e), carregando: false })
+      if (minha !== seq.current) return
+      setEstado((s) => ({ ...s, erro: mensagemErro(e), carregando: false, atualizando: false, dados: s.dados }))
+    } finally {
+      marcarCarga(-1)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, deps)
+  }, [chave])
   useEffect(() => { recarregar() }, [recarregar])
   return { ...estado, recarregar }
+}
+
+/** Limpa o cache (ex.: depois de gravar algo que muda várias telas). */
+export function limparCache() { CACHE.clear() }
+
+/** Botão "atualizar" com a hora da última carga. */
+export function BotaoAtualizar({ recarregar, atualizando, atualizadoEm }) {
+  return (
+    <button className="botao botao-atualizar" onClick={recarregar} disabled={atualizando} title="Buscar os dados de novo">
+      <span className={atualizando ? 'girando' : ''}>↻</span>
+      {atualizadoEm ? ` ${atualizadoEm.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}` : ' Atualizar'}
+    </button>
+  )
+}
+
+/** Seletor em "pílulas" (um toque no celular), no lugar de um <select> curto. */
+export function Pilulas({ opcoes, valor, onChange, rotulo }) {
+  return (
+    <div className="pilulas" role="radiogroup" aria-label={rotulo}>
+      {opcoes.map(([k, t]) => (
+        <button key={k} type="button" role="radio" aria-checked={valor === k} className={valor === k ? 'ativa' : ''} onClick={() => onChange(k)}>{t}</button>
+      ))}
+    </div>
+  )
 }
 
 /** Executa uma ação mostrando "salvando…" e erros em português. */

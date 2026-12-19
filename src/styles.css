@@ -409,3 +409,35 @@ a.numero:hover { border-color: var(--texto-2); }
 }
 
 .numero small.por-conta { display: block; margin-top: 2px; font-size: .72rem; line-height: 1.3; }
+
+/* ===== Ciclo 1: carregamento, atualizar, período em pílulas, faixa de atenção ===== */
+body.carregando-dados::before {
+  content: ''; position: fixed; top: 0; left: 0; right: 0; height: 3px; z-index: 1000;
+  background: linear-gradient(90deg, transparent, var(--acento), transparent); background-size: 50% 100%;
+  animation: barra-carga 1s linear infinite;
+}
+@keyframes barra-carga { from { background-position: -50% 0; } to { background-position: 150% 0; } }
+.botao-atualizar { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.botao-atualizar .girando { display: inline-block; animation: gira 0.8s linear infinite; }
+.pilulas { display: flex; gap: 6px; overflow-x: auto; margin: 0 0 12px; padding-bottom: 2px; scrollbar-width: none; }
+.pilulas::-webkit-scrollbar { display: none; }
+.pilulas button {
+  flex: none; min-height: 36px; padding: 6px 14px; border-radius: 999px; border: 1px solid var(--borda);
+  background: var(--superficie); color: var(--texto); font: inherit; cursor: pointer;
+}
+.pilulas button.ativa { background: var(--acento); border-color: var(--acento); color: var(--acento-texto); font-weight: 600; }
+.atencao { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; }
+.atencao-item {
+  display: inline-flex; align-items: baseline; gap: 6px; padding: 8px 12px; border-radius: 10px; text-decoration: none;
+  color: var(--texto); border: 1px solid var(--borda); background: var(--superficie); font-size: .9rem;
+}
+.atencao-item b { font-size: 1.05rem; }
+.atencao-neg { background: var(--neg-fundo); border-color: transparent; } .atencao-neg b { color: var(--neg); }
+.atencao-aviso { background: var(--aviso-fundo); border-color: transparent; } .atencao-aviso b { color: var(--aviso); }
+.atencao-ok { background: var(--ok-fundo); border-color: transparent; } .atencao-ok b { color: var(--ok); }
+tr.clicavel { cursor: pointer; }
+tr.clicavel:hover td { background: var(--fundo); }
+@media (max-width: 600px) {
+  .pilulas button { min-height: 40px; }
+  .atencao-item { flex: 1 1 calc(50% - 8px); font-size: .85rem; }
+}
