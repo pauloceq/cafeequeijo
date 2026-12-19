@@ -30,6 +30,12 @@ export default function Produtos() {
     const b = normalizar(busca)
     return dados.produtos.filter((p) => (!tipo || p.tipo === tipo) && (!b || normalizar(`${p.sku} ${p.nome} ${p.categoria}`).includes(b)))
   }, [dados, busca, tipo])
+  // peças de cada kit, indexadas uma vez (em vez de filtrar a lista a cada linha)
+  const kitsPor = useMemo(() => {
+    const m = new Map()
+    for (const k of dados?.kits || []) { if (!m.has(k.kit_id)) m.set(k.kit_id, []); m.get(k.kit_id).push(k) }
+    return m
+  }, [dados])
 
   return (
     <Pagina
@@ -55,7 +61,7 @@ export default function Produtos() {
                 </thead>
                 <tbody>
                   {lista.map((p) => {
-                    const pecas = dados.kits.filter((k) => k.kit_id === p.id)
+                    const pecas = kitsPor.get(p.id) || []
                     return (
                       <tr key={p.id} className={p.ativo ? '' : 'inativo'}>
                         <td><b>{p.sku}</b></td>

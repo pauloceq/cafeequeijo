@@ -37,9 +37,11 @@ function PorLocal({ dados, ehDono, busca, setBusca, recarregar }) {
   const { produtos, locais, est } = dados
   const pecas = produtos.filter((p) => p.tipo === 'peca' && (!busca || normalizar(`${p.sku} ${p.nome}`).includes(normalizar(busca))))
   const acao = useAcao()
-  const qtd = (pid, lid) => est.find((e) => e.produto_id === pid && e.local_id === lid)
+  const estPor = new Map(est.map((e) => [`${e.produto_id}-${e.local_id}`, e]))
+  const custoPor = new Map(produtos.map((p) => [p.id, Number(p.custo_medio || 0)]))
+  const qtd = (pid, lid) => estPor.get(`${pid}-${lid}`)
   const valorLocal = (lid) => est.filter((e) => e.local_id === lid)
-    .reduce((s, e) => s + Number(e.quantidade) * Number(produtos.find((p) => p.id === e.produto_id)?.custo_medio || 0), 0)
+    .reduce((s, e) => s + Number(e.quantidade) * (custoPor.get(e.produto_id) || 0), 0)
 
   async function salvarLocalizacao(pid, lid, texto) {
     await acao.executar(async () => {
@@ -127,6 +129,10 @@ function Ajustes({ dados, ehDono, recarregar }) {
     e.preventDefault()
     await acao.executar(async () => {
       if (!t.produto_id || !t.quantidade) throw new Error('Escolha a peça e a quantidade.')
+      if (Number(t.de) === Number(t.para)) throw new Error('Escolha locais diferentes para origem e destino.')
+      if (t.quantidade <= 0) throw new Error('A quantidade precisa ser maior que zero.')
+      const saldo = Number(dados.est.find((e) => e.produto_id === Number(t.produto_id) && e.local_id === Number(t.de))?.quantidade || 0)
+      if (t.quantidade > saldo) throw new Error(`Só há ${numero(saldo)} nesse local de origem.`)
       ok(await supabase.rpc('transferir_estoque', { p_produto_id: Number(t.produto_id), p_de: Number(t.de), p_para: Number(t.para), p_quantidade: t.quantidade }))
       setT((x) => ({ ...x, quantidade: null }))
       recarregar()

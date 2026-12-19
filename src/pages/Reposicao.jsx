@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../supabase'
-import { Aviso, Carregando, Mensagens, Pagina, Selo, useAcao, useDados, Vazio } from '../components/ui'
+import { Aviso, Carregando, Mensagens, Num, Pagina, Pilulas, Selo, useAcao, useDados, Vazio } from '../components/ui'
 import { ok } from '../lib/erros'
 import { carregarBase } from '../lib/base'
 import { baixar, gerarCSV } from '../lib/planilha'
-import { dataBR, moeda, numero } from '../lib/formato'
+import { dataBR, hojeISO, moeda, numero } from '../lib/formato'
 
 export default function Reposicao() {
   const nav = useNavigate()
@@ -21,19 +21,23 @@ export default function Reposicao() {
   const [dias, setDias] = useState(null)
   const [marcados, setMarcados] = useState({})
   const [qtds, setQtds] = useState({})
+  const [mostrar, setMostrar] = useState('comprar')
   const acao = useAcao()
 
   const linhas = useMemo(() => {
     if (!dados) return []
     const cfg = dados.config
     const janela = dias || cfg.dias_media_vendas || 30
+    const consumoPor = new Map(dados.consumo.map((x) => [x.produto_id, x]))
+    const caminhoPor = new Map(dados.caminho.map((x) => [x.produto_id, x]))
+    const fornPor = new Map(dados.fornecedores.map((f) => [f.id, f]))
     return dados.produtos.filter((p) => p.tipo === 'peca' && p.ativo).map((p) => {
-      const c = dados.consumo.find((x) => x.produto_id === p.id) || {}
+      const c = consumoPor.get(p.id) || {}
       const saida = Number(c[`saida_${janela}`] || 0)
       const media = saida / janela
-      const caminho = dados.caminho.find((x) => x.produto_id === p.id)
+      const caminho = caminhoPor.get(p.id)
       const aCaminho = Number(caminho?.quantidade || 0)
-      const forn = dados.fornecedores.find((f) => f.id === p.fornecedor_id)
+      const forn = fornPor.get(p.fornecedor_id)
       const prazo = p.prazo_entrega_dias ?? forn?.prazo_entrega_dias ?? 30
       const estoque = Math.max(0, Number(p.estoque_real))
       const cobertura = media > 0 ? estoque / media : null
@@ -51,14 +55,17 @@ export default function Reposicao() {
   const janela = dias || dados.config.dias_media_vendas
   const selecionados = linhas.filter((l) => marcados[l.p.id] ?? l.comprar)
   const qtd = (l) => qtds[l.p.id] ?? l.sugerido
+  const visiveis = mostrar === 'comprar' ? linhas.filter((l) => l.comprar || marcados[l.p.id]) : mostrar === 'marcados' ? selecionados : linhas
+  const semFornecedor = selecionados.filter((l) => !l.p.fornecedor_id && qtd(l) > 0)
 
   async function criarPedidos() {
     await acao.executar(async () => {
       const porFornecedor = {}
       for (const l of selecionados) {
         if (!qtd(l)) continue
-        const f = l.p.fornecedor_id || dados.fornecedores.find((x) => x.tipo === 'aliexpress')?.id || dados.fornecedores[0]?.id
-        if (!f) throw new Error('Cadastre um fornecedor antes.')
+        // sem fornecedor no produto: usa o AliExpress (o pedido fica como rascunho para revisar)
+        const f = l.p.fornecedor_id || dados.fornecedores.find((x) => x.tipo === 'aliexpress')?.id
+        if (!f) throw new Error(`Defina o fornecedor de ${l.p.sku} no cadastro do produto antes.`)
         ;(porFornecedor[f] ||= []).push({ produto_id: l.p.id, quantidade: qtd(l), custo_unitario: Number(l.p.custo_medio) || 0 })
       }
       const ids = []
@@ -73,7 +80,7 @@ export default function Reposicao() {
   function exportar() {
     baixar(gerarCSV(['SKU', 'Peça', 'Fornecedor', 'Estoque', 'A caminho', 'Venda média/dia', 'Cobertura (dias)', 'Comprar'],
       selecionados.map((l) => [l.p.sku, l.p.nome, l.forn?.nome || '', l.estoque, l.aCaminho, l.media.toFixed(2).replace('.', ','),
-        l.cobertura === null ? '' : Math.floor(l.cobertura), qtd(l)])), `lista-de-compra-${new Date().toISOString().slice(0, 10)}.csv`)
+        l.cobertura === null ? '' : Math.floor(l.cobertura), qtd(l)])), `lista-de-compra-${hojeISO()}.csv`)
   }
 
   return (
@@ -88,12 +95,21 @@ export default function Reposicao() {
       </>}>
       <Mensagens acao={acao} />
       {acao.msg && <button className="botao" onClick={() => nav('/compras')}>Ir para Pedidos de compra</button>}
-      {!linhas.length ? <Vazio>Nenhuma peça cadastrada.</Vazio> : (
+      <div className="filtros">
+        <Pilulas rotulo="Mostrar" valor={mostrar} onChange={setMostrar}
+          opcoes={[['comprar', `Para comprar (${linhas.filter((l) => l.comprar).length})`], ['marcados', `Marcadas (${selecionados.length})`], ['todas', `Todas (${linhas.length})`]]} />
+        <button className="botao" onClick={() => setMarcados({})} title="Volta a marcar só as recomendadas">Só recomendadas</button>
+        <button className="botao" onClick={() => setMarcados(Object.fromEntries(linhas.map((l) => [l.p.id, false])))}>Desmarcar todas</button>
+        {Object.keys(qtds).length > 0 && <button className="botao" onClick={() => setQtds({})}>Restaurar quantidades sugeridas</button>}
+      </div>
+      <p className="resumo-compra"><b>{selecionados.length}</b> peça{selecionados.length === 1 ? '' : 's'} marcada{selecionados.length === 1 ? '' : 's'} · <b>{numero(selecionados.reduce((s, l) => s + qtd(l), 0))}</b> unidades · ~<b>{moeda(selecionados.reduce((s, l) => s + qtd(l) * Number(l.p.custo_medio || 0), 0))}</b> pelo custo médio</p>
+      {semFornecedor.length > 0 && <Aviso tipo="aviso">{semFornecedor.length} peça(s) sem fornecedor no cadastro ({semFornecedor.map((l) => l.p.sku).join(', ')}): vão para o pedido do AliExpress.</Aviso>}
+      {!visiveis.length ? <Vazio>{mostrar === 'comprar' ? 'Nada para comprar agora. 👍' : 'Nenhuma peça nesta lista.'}</Vazio> : (
         <div className="tabela-rolagem">
           <table className="tabela">
             <thead><tr><th /><th>SKU</th><th>Peça</th><th className="num">Estoque</th><th className="num">A caminho</th><th className="num">Vendas/dia</th><th className="num">Cobertura</th><th className="num">Prazo</th><th className="num">Ponto de pedido</th><th>Situação</th><th className="num">Comprar</th></tr></thead>
             <tbody>
-              {linhas.map((l) => (
+              {visiveis.map((l) => (
                 <tr key={l.p.id}>
                   <td><input type="checkbox" checked={marcados[l.p.id] ?? l.comprar} onChange={(e) => setMarcados({ ...marcados, [l.p.id]: e.target.checked })} /></td>
                   <td><b>{l.p.sku}</b></td><td>{l.p.nome}<div className="dica">{l.forn?.nome || 'sem fornecedor'}</div></td>
@@ -104,7 +120,7 @@ export default function Reposicao() {
                   <td className="num">{l.prazo}d</td>
                   <td className="num">{numero(l.pontoPedido)}</td>
                   <td>{l.comprar ? <Selo tipo="neg">comprar</Selo> : l.media === 0 && l.estoque > 0 ? <Selo>parado</Selo> : <Selo tipo="ok">ok</Selo>}</td>
-                  <td className="num"><input className="mini num" value={qtd(l)} onChange={(e) => setQtds({ ...qtds, [l.p.id]: Math.max(0, parseInt(e.target.value || '0', 10)) })} /></td>
+                  <td className="num"><Num casas={0} className="mini num" value={qtd(l)} onChange={(v) => setQtds({ ...qtds, [l.p.id]: Math.max(0, Math.round(v || 0)) })} aria-label={`Comprar ${l.p.sku}`} /></td>
                 </tr>
               ))}
             </tbody>
