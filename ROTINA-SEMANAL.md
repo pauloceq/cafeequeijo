@@ -177,6 +177,19 @@ na Amazon 1). A cada execução:
   como recebidas pelo líquido previsto (a Amazon repassa sozinha).
 - **Shopee:** Minha Renda → "Liberado" por pedido.
 
+## Estoque zerado → pausar em todas as lojas — toda execução (regra do Paulo, 19/12/2026)
+Depois de lançar as vendas, conferir `vw_produtos` (ou o estoque por produto). Toda peça com estoque real ≤ 0:
+- Pausar os anúncios dela em **todas** as lojas, e também os anúncios de kits que a contêm (`kit_componentes`).
+  - **ML1 / ML2:** vendedores.mercadolivre.com.br/anuncios?search=<SKU> → chave "Pausar anúncio". Buscar também
+    pelo nome, porque há anúncios sem SKU e anúncios agrupados (expandir e conferir que todas as variações pausaram).
+    No ML2 o mesmo SKU costuma ter 2 anúncios (ex.: FILTRO0029 = 7973375250 e 7996432876).
+  - **Shopee 2:** Meus produtos → busca por SKU → Mais → Desativar → Confirmar (fica inativo, dá para reativar).
+    Shopee 1 está inativa; não mexer.
+  - **Site (Shopify):** produto → status "Rascunho" → Salvar.
+  - **Amazon 1 e 2:** o Seller Central é bloqueado para o Claude → avisar o Paulo para pausar ele mesmo, com o SKU.
+- Não reativar sozinho quando o estoque voltar; listar no relatório o que está pausado e perguntar.
+- No relatório final: quais peças zeraram e o que foi pausado em cada loja.
+
 ## Depois de lançar
 - Conferir contagens e totais por conta contra a fonte.
 - Embalagem/etiqueta: R$ 0,50 por venda (já é o padrão em config_geral).
