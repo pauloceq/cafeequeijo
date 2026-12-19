@@ -6,7 +6,8 @@
 // Como a faixa depende do próprio preço, testamos cada faixa e ficamos com o menor preço coerente.
 
 export function tarifaVigente(tarifas, contaId, data = new Date()) {
-  const d = (data instanceof Date ? data : new Date(data)).toISOString().slice(0, 10)
+  // data no calendário de Brasília (toISOString() troca o dia às 21h)
+  const d = typeof data === 'string' ? data.slice(0, 10) : new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(data)
   return (tarifas || [])
     .filter((t) => t.conta_id === contaId && t.vigente_desde <= d)
     .sort((a, b) => (a.vigente_desde < b.vigente_desde ? 1 : -1))[0] || null

@@ -523,3 +523,8 @@ body.sem-rolagem { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+
+/* ===== Ciclo 8: 1ª coluna fixa nas tabelas largas do celular ===== */
+@media (max-width: 700px) {
+  .tabela-rolagem .tabela th:first-child, .tabela-rolagem .tabela td:first-child { position: sticky; left: 0; background: var(--superficie); z-index: 1; }
+}

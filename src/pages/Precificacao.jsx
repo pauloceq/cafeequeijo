@@ -9,7 +9,8 @@ import { analisar, calcular, parametros, precoParaMargem, tarifaVigente } from '
 
 export default function Precificacao() {
   const { dados, erro, carregando, recarregar } = useDados(() => carregarBase({ tarifas: true, config: true, produtoConta: true }))
-  const [contaId, setContaId] = useState(1)
+  const [contaEscolhida, setContaId] = useState(null)
+  const contaId = contaEscolhida ?? dados?.contas?.[0]?.id
   const [busca, setBusca] = useState('')
   const [precos, setPrecos] = useState({})
   const [detalhe, setDetalhe] = useState(null)
@@ -20,8 +21,9 @@ export default function Precificacao() {
     if (!dados) return []
     const conta = dados.contas.find((c) => c.id === contaId)
     const tarifa = tarifaVigente(dados.tarifas, contaId)
+    const pcPor = new Map(dados.produtoConta.filter((x) => x.conta_id === contaId).map((x) => [x.produto_id, x]))
     return dados.produtos.filter((p) => p.ativo && (!busca || normalizar(`${p.sku} ${p.nome}`).includes(normalizar(busca)))).map((p) => {
-      const pc = dados.produtoConta.find((x) => x.produto_id === p.id && x.conta_id === contaId)
+      const pc = pcPor.get(p.id)
       const par = parametros({ produto: p, conta, tarifa, config: dados.config, pc })
       const precoAtual = precos[p.id] !== undefined ? precos[p.id] : (pc?.preco ?? null)
       return { p, pc, par, precoAtual, a: analisar(precoAtual, par), alterado: precos[p.id] !== undefined }
@@ -82,10 +84,10 @@ export default function Precificacao() {
                   <td><b>{p.sku}</b></td>
                   <td>{p.nome}{par.custo === 0 && <div className="neg dica">sem custo cadastrado</div>}</td>
                   <td className="num">{moeda(par.custo)}</td>
-                  <td className="num"><Num className="mini num" value={precoAtual} onChange={(v) => setPrecos({ ...precos, [p.id]: v })} placeholder="—" /></td>
+                  <td className="num"><Num className="mini num" value={precoAtual} onChange={(v) => setPrecos((x) => ({ ...x, [p.id]: v }))} placeholder="—" /></td>
                   <td className="num">{a.minimo ? moeda(a.minimo) : '—'}</td>
                   <td className="num">
-                    {a.sugerido ? <button className="link" title="Usar este preço" onClick={() => setPrecos({ ...precos, [p.id]: a.sugerido })}>{moeda(a.sugerido)}</button> : <span className="neg">impossível</span>}
+                    {a.sugerido ? <button className="link" title="Usar este preço" onClick={() => setPrecos((x) => ({ ...x, [p.id]: a.sugerido }))}>{moeda(a.sugerido)}</button> : <span className="neg">impossível</span>}
                   </td>
                   <td className={`num ${a.atual?.lucro < 0 ? 'neg' : ''}`}>{a.atual ? moeda(a.atual.lucro) : '—'}</td>
                   <td className="num">{a.atual ? pct(a.atual.margem) : '—'}</td>

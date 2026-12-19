@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { mensagemErro } from '../lib/erros'
+import { invalidarBase } from '../lib/base'
 import { lerNumero } from '../lib/formato'
 
 export function Pagina({ titulo, subtitulo, acoes, children }) {
@@ -205,6 +206,8 @@ export function useAcao() {
     setOcupado(true); setErro(null); setMsg(null)
     try {
       const r = await fn()
+      // algo foi gravado: as outras telas buscam dados novos na próxima visita
+      invalidarBase(); CACHE.clear()
       if (sucesso) setMsg(typeof sucesso === 'function' ? sucesso(r) : sucesso)
       return r
     } catch (e) {

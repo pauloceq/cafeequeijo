@@ -9,19 +9,27 @@ export function AuthProvider({ children }) {
   const [erroPerfil, setErroPerfil] = useState(null)
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => setSessao(data.session))
-    const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => setSessao(s))
+    supabase.auth.getSession().then(({ data, error }) => setSessao(error ? null : data.session)).catch(() => setSessao(null))
+    // renovação de token troca o objeto da sessão; só atualizamos quando muda o usuário ou ele sai
+    const { data: sub } = supabase.auth.onAuthStateChange((evento, s) => {
+      if (evento === 'SIGNED_OUT') { setSessao(null); return }
+      setSessao((atual) => (atual && s && atual.user.id === s.user.id && evento === 'TOKEN_REFRESHED' ? atual : s))
+    })
     return () => sub.subscription.unsubscribe()
   }, [])
 
   useEffect(() => {
-    if (!sessao) { setPerfil(null); return }
+    if (!sessao) { setPerfil(null); setErroPerfil(null); return }
+    let ativo = true
+    setErroPerfil(null)
     supabase.from('perfis').select('*').eq('id', sessao.user.id).maybeSingle().then(({ data, error }) => {
+      if (!ativo) return
       if (error) setErroPerfil(error)
       else if (!data) setErroPerfil({ message: 'Could not find the table perfis' })
       setPerfil(data)
     })
-  }, [sessao])
+    return () => { ativo = false }
+  }, [sessao?.user?.id])  // eslint-disable-line react-hooks/exhaustive-deps
 
   const valor = {
     sessao,

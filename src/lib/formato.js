@@ -59,7 +59,8 @@ function dataSP(ano, mes, dia, h, min) {
   return new Date(Date.UTC(ano, mes, dia, h + 3, min))
 }
 
-export const hojeISO = () => new Date(Date.now() - 3 * 3600 * 1000).toISOString().slice(0, 10)
+// data de hoje no calendário de Brasília (AAAA-MM-DD), independente do fuso do aparelho
+export const hojeISO = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date())
 
 /** remove acentos, minúsculas, espaços simples */
 export const normalizar = (s) =>
