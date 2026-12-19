@@ -257,9 +257,16 @@ export default function ImportarVendas() {
                 return (
                   <Campo key={campo} rotulo={nome}>
                     {multi ? (
-                      <select multiple size={3} value={(v || []).map(String)} onChange={(e) => setColunas({ ...colunas, [campo]: [...e.target.selectedOptions].map((o) => Number(o.value)) })}>
-                        {cabecalho.map((c, i) => <option key={i} value={i}>{String(c)}</option>)}
-                      </select>
+                      // caixas de marcar (funcionam no toque; o <select multiple> pedia Ctrl+clique)
+                      <details className="multi-colunas">
+                        <summary>{(v || []).length ? (v || []).map((i) => String(cabecalho[i])).join(' + ') : 'nenhuma coluna'}</summary>
+                        {cabecalho.map((c, i) => (
+                          <label key={i} className="check">
+                            <input type="checkbox" checked={(v || []).includes(i)}
+                              onChange={(e) => setColunas({ ...colunas, [campo]: e.target.checked ? [...(v || []), i] : (v || []).filter((x) => x !== i) })} /> {String(c)}
+                          </label>
+                        ))}
+                      </details>
                     ) : (
                       <select value={v ?? -1} onChange={(e) => setColunas({ ...colunas, [campo]: Number(e.target.value) })}>
                         <option value={-1}>— não usar —</option>
@@ -270,7 +277,7 @@ export default function ImportarVendas() {
                 )
               })}
             </div>
-            <small className="dica">Para várias colunas de tarifa, segure Ctrl (ou Cmd) e clique. Os valores são somados.</small>
+            <small className="dica">Para tarifa e frete você pode marcar várias colunas: os valores são somados.</small>
           </details>
           <label className="check"><input type="checkbox" checked={ignorarStatus} onChange={(e) => setIgnorarStatus(e.target.checked)} /> Ignorar pedidos cancelados, devolvidos ou não pagos</label>
           <div className="acoes-form"><button className="botao primario" disabled={!contaId || !pedidos.length} onClick={verificar}>Verificar pedidos</button></div>

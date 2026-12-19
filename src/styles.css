@@ -528,3 +528,8 @@ body.sem-rolagem { overflow: hidden; }
 @media (max-width: 700px) {
   .tabela-rolagem .tabela th:first-child, .tabela-rolagem .tabela td:first-child { position: sticky; left: 0; background: var(--superficie); z-index: 1; }
 }
+
+/* ===== Ciclo 9: escolha de várias colunas por toque ===== */
+.multi-colunas { border: 1px solid var(--borda); border-radius: 8px; padding: 6px 10px; background: var(--superficie); }
+.multi-colunas summary { cursor: pointer; min-height: 32px; display: flex; align-items: center; }
+.multi-colunas .check { display: flex; gap: 8px; padding: 4px 0; }

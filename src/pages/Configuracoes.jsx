@@ -125,7 +125,12 @@ function EditarTarifa({ t, onFechar, onSalvo }) {
         <Campo rotulo="Observação"><input value={v.observacao || ''} onChange={(e) => setV({ ...v, observacao: e.target.value })} /></Campo>
         <Mensagens acao={acao} />
         <div className="acoes-form">
-          {t.id && <button className="botao perigo" onClick={() => confirm('Excluir esta vigência?') && acao.executar(async () => { ok(await supabase.from('tarifas').delete().eq('id', t.id)); onSalvo() })}>Excluir</button>}
+          {t.id && <button className="botao perigo" onClick={() => confirm('Excluir esta vigência?') && acao.executar(async () => {
+            // não deixa a conta sem nenhuma tabela de tarifas
+            const { count } = await supabase.from('tarifas').select('id', { count: 'exact', head: true }).eq('conta_id', t.conta_id)
+            if ((count || 0) <= 1) throw new Error('Esta é a única vigência desta conta. Crie outra antes de excluir.')
+            ok(await supabase.from('tarifas').delete().eq('id', t.id)); onSalvo()
+          })}>Excluir</button>}
           <span style={{ flex: 1 }} />
           <button className="botao primario" disabled={acao.ocupado} onClick={() => acao.executar(async () => {
             const faixas = v.faixas.map((f) => ({ de: Number(f.de) || 0, ate: f.ate === null || f.ate === '' ? null : Number(f.ate), valor: Number(f.valor) || 0 })).sort((a, b) => a.de - b.de)

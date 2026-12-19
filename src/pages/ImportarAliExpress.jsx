@@ -4,7 +4,7 @@ import { Abas, Aviso, Campo, Carregando, Cartao, Num, Pagina, Passos, Selo, useD
 import { mensagemErro, ok } from '../lib/erros'
 import { carregarBase } from '../lib/base'
 import { BOOKMARKLET_HREF, chaveItem, interpretarJson, interpretarTexto } from '../lib/aliexpress'
-import { dataBR, hojeISO, moeda, numero } from '../lib/formato'
+import { dataBR, hojeISO, moeda, numero, somarDias } from '../lib/formato'
 
 export default function ImportarAliExpress() {
   const [aba, setAba] = useState('importar')
@@ -128,12 +128,13 @@ function Importar() {
         const frete = aj.frete ?? Math.round((p.frete || 0) * c * 100) / 100
         const impostos = aj.impostos ?? Math.round((p.impostos || 0) * c * 100) / 100
         const totalBRL = itens.reduce((s, i) => s + i.quantidade * i.custo_unitario, 0) + frete
-        const data = p.data ? p.data.toISOString().slice(0, 10) : hojeISO()
+        // data do pedido no calendário de Brasília (toISOString() volta um dia em pedidos depois das 21h)
+        const data = p.data ? new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(p.data) : hojeISO()
         const id = ok(await supabase.rpc('criar_pedido_compra', {
           p: {
             fornecedor_id: forn.id, status: 'enviado', origem: 'aliexpress', numero_externo: p.numero, status_externo: p.status || null,
             rastreio: p.rastreio || null, data_pedido: data,
-            previsao_chegada: new Date(new Date(data).getTime() + forn.prazo_entrega_dias * 864e5).toISOString().slice(0, 10),
+            previsao_chegada: somarDias(data, Number(forn.prazo_entrega_dias) || 20),
             moeda: p.moeda, cotacao: c, total_original: p.total, frete, imposto_importacao: impostos,
             iof: Math.round(totalBRL * (iofPct || 0)) / 100, local_id: base.dados.locais.find((l) => l.padrao)?.id, itens,
           },

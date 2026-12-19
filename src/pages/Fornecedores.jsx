@@ -12,7 +12,7 @@ export default function Fornecedores() {
   async function salvar() {
     await acao.executar(async () => {
       if (!ed.nome?.trim()) throw new Error('Informe o nome.')
-      const campos = { nome: ed.nome.trim(), documento: ed.documento || null, contato: ed.contato || null, telefone: ed.telefone || null, email: ed.email || null, prazo_entrega_dias: ed.prazo_entrega_dias || 30, observacao: ed.observacao || null }
+      const campos = { nome: ed.nome.trim(), documento: ed.documento || null, contato: ed.contato || null, telefone: ed.telefone || null, email: ed.email || null, prazo_entrega_dias: ed.prazo_entrega_dias ?? 30, observacao: ed.observacao || null }
       if (ed.id) ok(await supabase.from('fornecedores').update(campos).eq('id', ed.id))
       else ok(await supabase.from('fornecedores').insert(campos))
       setEd(null); recarregar()
