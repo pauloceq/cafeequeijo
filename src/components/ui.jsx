@@ -140,7 +140,10 @@ function marcarCarga(d) {
  *  - ignora respostas antigas se os parâmetros mudarem no meio;
  *  - `atualizando` indica uma atualização em segundo plano e `atualizadoEm` a hora da última carga. */
 export function useDados(carregar, deps = []) {
-  const chave = carregar.toString() + '|' + JSON.stringify(deps)
+  // a tela (rota) entra na chave: no código minificado, funções de telas diferentes podem ter o mesmo texto
+  const rota = typeof window !== 'undefined' ? window.location.hash.split('?')[0] : ''
+  const chave = rota + '|' + carregar.toString() + '|' + JSON.stringify(deps)
+  const chaveAtual = useRef(chave)
   const [estado, setEstado] = useState(() => {
     const c = CACHE.get(chave)
     return c ? { dados: c.dados, erro: null, carregando: false, atualizando: true, atualizadoEm: c.em }
@@ -150,8 +153,11 @@ export function useDados(carregar, deps = []) {
   const recarregar = useCallback(async () => {
     const minha = ++seq.current
     const c = CACHE.get(chave)
+    // filtro/parâmetro mudou: não mostra os dados do filtro anterior (só os do cache deste filtro, se houver)
+    const trocouChave = chaveAtual.current !== chave
+    chaveAtual.current = chave
     setEstado((s) => {
-      const dados = s.dados ?? c?.dados ?? null
+      const dados = (trocouChave ? null : s.dados) ?? c?.dados ?? null
       return { ...s, dados, carregando: !dados, atualizando: !!dados, erro: null }
     })
     marcarCarga(1)

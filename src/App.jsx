@@ -146,7 +146,7 @@ function Layout() {
               <Route path="/importacao-inicial" element={<ImportacaoInicial />} />
             </>
           )}
-          <Route path="*" element={perfil ? <Navigate to="/" /> : <Carregando />} />
+          <Route path="*" element={perfil || erroPerfil ? <Navigate to="/" /> : <Carregando />} />
         </Routes>
         </Suspense>
       </main>

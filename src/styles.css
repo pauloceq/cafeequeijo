@@ -533,3 +533,8 @@ body.sem-rolagem { overflow: hidden; }
 .multi-colunas { border: 1px solid var(--borda); border-radius: 8px; padding: 6px 10px; background: var(--superficie); }
 .multi-colunas summary { cursor: pointer; min-height: 32px; display: flex; align-items: center; }
 .multi-colunas .check { display: flex; gap: 8px; padding: 4px 0; }
+@media (max-width: 700px) {
+  .tabela-rolagem .tabela tr.atrasado td:first-child { background: var(--neg-fundo); }
+  .tabela-rolagem .tabela tr.alterado td:first-child { background: var(--aviso-fundo); }
+  .tabela-rolagem .tabela tr.destaque td:first-child { background: var(--superficie-2); }
+}
