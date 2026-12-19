@@ -14,7 +14,7 @@ export default function AnaliseCompras() {
   const [f, setF] = useState({ de: mesesAtras(5), ate: hojeISO() })
   const [aba, setAba] = useState('giro')
   const { dados, erro, carregando } = useDados(async () => {
-    const [pedidos, itens, vendas, produtos] = await Promise.all([
+    const [pedidos, itens, vendas, produtos, kits] = await Promise.all([
       buscarTudo(() => supabase.from('pedidos_compra').select('id,data_pedido,status,observacao,frete,imposto_importacao,icms,iof,outras_despesas,total_original,fornecedores(nome)')
         .neq('status', 'cancelado').gte('data_pedido', f.de).lte('data_pedido', f.ate)),
       buscarTudo(() => supabase.from('pedido_compra_itens').select('pedido_id,produto_id,quantidade,custo_unitario,produtos(sku,nome),pedidos_compra!inner(data_pedido,status)')
@@ -22,8 +22,9 @@ export default function AnaliseCompras() {
       buscarTudo(() => supabase.from('vw_vendas_pecas').select('peca_id,sku_vendido,conta_nome,quantidade,receita,custo,lucro')
         .eq('status', 'concluida').gte('data', `${f.de}T00:00:00-03:00`).lte('data', `${f.ate}T23:59:59-03:00`)),
       buscarTudo(() => supabase.from('produtos').select('id,sku,nome,tipo,estoque_real,custo_medio')),
+      buscarTudo(() => supabase.from('kit_componentes').select('kit_id,peca_id,quantidade')),
     ])
-    return { pedidos, itens, vendas, produtos }
+    return { pedidos, itens, vendas, produtos, kits }
   }, [f.de, f.ate])
 
   const r = useMemo(() => {
@@ -40,7 +41,13 @@ export default function AnaliseCompras() {
       const m = (meses[p.data_pedido.slice(0, 7)] ||= { mes: p.data_pedido.slice(0, 7), valor: 0, pedidos: 0, unidades: 0 })
       m.valor += valorPedido[p.id] || 0; m.pedidos++
     }
-    for (const i of dados.itens) meses[i.pedidos_compra.data_pedido.slice(0, 7)].unidades += Number(i.quantidade)
+    for (const i of dados.itens) {
+      const ym = i.pedidos_compra.data_pedido.slice(0, 7)
+      ;(meses[ym] ||= { mes: ym, valor: 0, pedidos: 0, unidades: 0 }).unidades += Number(i.quantidade)
+    }
+    const prodPor = new Map(dados.produtos.map((x) => [x.id, x]))
+    const pecasDoKit = new Map()
+    for (const k of dados.kits || []) { if (!pecasDoKit.has(k.kit_id)) pecasDoKit.set(k.kit_id, []); pecasDoKit.get(k.kit_id).push(k) }
 
     const prods = {}
     for (const i of [...dados.itens].sort((a, b) => a.pedidos_compra.data_pedido.localeCompare(b.pedidos_compra.data_pedido))) {
@@ -57,7 +64,7 @@ export default function AnaliseCompras() {
     const dias = Math.max(1, (new Date(f.ate) - new Date(f.de)) / 864e5 + 1)
     const giro = {}
     const base = (id) => {
-      const p = dados.produtos.find((x) => x.id === id) || {}
+      const p = prodPor.get(id) || {}
       return (giro[id] ||= { id, sku: p.sku, nome: p.nome, estoque: Number(p.estoque_real) || 0, custoMedio: Number(p.custo_medio) || 0,
         vendidas: 0, receita: 0, custo: 0, lucro: 0, compradas: 0, gasto: 0, skus: {}, contas: {} })
     }
@@ -69,9 +76,20 @@ export default function AnaliseCompras() {
     }
     // compras: kits comprados entram nas peças
     for (const i of dados.itens) {
-      const prod = dados.produtos.find((x) => x.id === i.produto_id)
-      const g = base(i.produto_id)
-      if (prod?.tipo !== 'kit') { g.compradas += Number(i.quantidade); g.gasto += i.quantidade * i.custo_unitario }
+      const prod = prodPor.get(i.produto_id)
+      if (prod?.tipo !== 'kit') {
+        const g = base(i.produto_id); g.compradas += Number(i.quantidade); g.gasto += i.quantidade * i.custo_unitario
+        continue
+      }
+      // kit comprado pronto (ex.: pack de cápsulas): soma nas peças, dividindo o valor pelo custo médio de cada peça
+      const comps = pecasDoKit.get(i.produto_id) || []
+      const pesoTotal = comps.reduce((s, c) => s + Number(c.quantidade) * (Number(prodPor.get(c.peca_id)?.custo_medio) || 1), 0) || 1
+      for (const c of comps) {
+        const g = base(c.peca_id)
+        const peso = Number(c.quantidade) * (Number(prodPor.get(c.peca_id)?.custo_medio) || 1) / pesoTotal
+        g.compradas += Number(i.quantidade) * Number(c.quantidade)
+        g.gasto += i.quantidade * i.custo_unitario * peso
+      }
     }
     const giroLista = Object.values(giro).filter((g) => g.vendidas || g.compradas).map((g) => {
       const porDia = g.vendidas / dias

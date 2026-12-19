@@ -14,6 +14,8 @@ const diasAtras = (n) => { const d = new Date(hojeISO() + 'T12:00'); d.setDate(d
 const dataBR = (d) => (d ? `${d.slice(8, 10)}/${d.slice(5, 7)}` : '')
 const STATUS = { nova: ['Nova', 'neg'], vista: ['Vista', 'aviso'], comprada: ['Comprada', 'ok'], descartada: ['Descartada', 'neutro'] }
 const CONF = { alta: ['mesma peça', 'ok'], media: ['provável', 'aviso'], baixa: ['conferir foto', 'neutro'] }
+const statusDe = (s) => STATUS[s] || [s || '—', 'neutro']
+const confDe = (c) => CONF[c] || [c || '—', 'neutro']
 
 export default function OfertasAliExpress() {
   const [f, setF] = useState({ dias: 7, so: 'todas', status: 'abertas', busca: '' })
@@ -34,6 +36,7 @@ export default function OfertasAliExpress() {
     const t = f.busca.trim().toLowerCase()
     const lista = dados.ofertas.filter((o) => {
       if (f.so === 'alertas' && !(Number(o.economia_pct) >= LIMITE_OFERTA)) return false
+      if (f.so === 'repor') { const p = prod[o.produto_id]; if (!p || Number(p.estoque_real) > Number(p.estoque_minimo)) return false }
       if (f.status === 'abertas' && !['nova', 'vista'].includes(o.status)) return false
       if (f.status !== 'abertas' && f.status && o.status !== f.status) return false
       if (t) { const p = prod[o.produto_id]; if (!`${p?.sku} ${p?.nome} ${o.titulo} ${o.loja}`.toLowerCase().includes(t)) return false }
@@ -49,7 +52,7 @@ export default function OfertasAliExpress() {
     const hoje = dados.ofertas.filter((o) => o.data_busca === hojeISO())
     const ultima = dados.ofertas[0]?.data_busca
     return {
-      grupos: ordenados,
+      grupos: ordenados, idsVisiveis: lista.filter((o) => o.status === 'nova').map((o) => o.id),
       novas: dados.ofertas.filter((o) => o.status === 'nova' && Number(o.economia_pct) >= LIMITE_OFERTA).length,
       produtosHoje: new Set(hoje.map((o) => o.produto_id)).size,
       ultima,
@@ -61,13 +64,34 @@ export default function OfertasAliExpress() {
     await acao.executar(async () => { ok(await supabase.from('ofertas_aliexpress').update({ status }).eq('id', o.id)); recarregar() })
   }
   async function marcarTodasVistas() {
-    await acao.executar(async () => { ok(await supabase.from('ofertas_aliexpress').update({ status: 'vista' }).eq('status', 'nova')); recarregar() }, 'Ofertas marcadas como vistas.')
+    // só as que estão na tela (respeita filtros e período)
+    const ids = r?.idsVisiveis || []
+    if (!ids.length) return
+    await acao.executar(async () => { ok(await supabase.from('ofertas_aliexpress').update({ status: 'vista' }).in('id', ids)); recarregar() }, `${ids.length} oferta(s) marcada(s) como vista(s).`)
+  }
+
+  // "Comprei": já cria o pedido de compra (rascunho) com a quantidade e o preço da oferta
+  async function comprei(o, p) {
+    await acao.executar(async () => {
+      const forn = ok(await supabase.from('fornecedores').select('id').eq('tipo', 'aliexpress').limit(1))
+      if (!forn.length) throw new Error('Cadastre o fornecedor AliExpress em Fornecedores.')
+      const qtd = Number(o.qtd_comprar || 1) * Number(o.unidades_por_item || 1)
+      const id = ok(await supabase.rpc('criar_pedido_compra', { p: {
+        fornecedor_id: forn[0].id, status: 'rascunho', data_pedido: hojeISO(),
+        observacao: `AliExpress — ${o.loja || ''} (oferta do monitor ${dataBR(o.data_busca)}) ${o.url}`.trim(),
+        itens: [{ produto_id: o.produto_id, quantidade: qtd, custo_unitario: Math.round(Number(o.preco_final_unit) * 100) / 100,
+          descricao_externa: o.titulo || null, preco_original: o.preco_anuncio ?? null }],
+      } }))
+      ok(await supabase.from('ofertas_aliexpress').update({ status: 'comprada' }).eq('id', o.id))
+      recarregar()
+      return { id, qtd, sku: p.sku }
+    }, (x) => `Pedido de compra #${x.id} criado como rascunho: ${x.qtd} × ${x.sku}. Confira em Pedidos de compra quando fizer o pedido no AliExpress.`)
   }
 
   return (
     <Pagina titulo="Ofertas no AliExpress"
       subtitulo={`Todo dia de manhã a rotina procura cada produto no AliExpress (pelo nome e pela foto), calcula o preço final por unidade com cupons, frete, desconto por quantidade e combos, e avisa quando sai ${LIMITE_OFERTA}% ou mais abaixo do custo médio.`}
-      acoes={r?.novas ? <button className="botao" onClick={marcarTodasVistas}>Marcar todas como vistas</button> : null}>
+      acoes={r?.idsVisiveis?.length ? <button className="botao" onClick={marcarTodasVistas}>Marcar {r.idsVisiveis.length} como vistas</button> : null}>
       <Mensagens acao={acao} />
       {erro && <Aviso tipo="erro">{erro}</Aviso>}
       {carregando && !dados && <Carregando />}
@@ -100,6 +124,7 @@ export default function OfertasAliExpress() {
             <select value={f.so} onChange={(e) => setF({ ...f, so: e.target.value })} aria-label="Mostrar">
               <option value="todas">Todos os produtos</option>
               <option value="alertas">Só alertas ({LIMITE_OFERTA}%+ mais barato)</option>
+              <option value="repor">Só o que precisa repor (estoque ≤ mínimo)</option>
             </select>
             <select value={f.status} onChange={(e) => setF({ ...f, status: e.target.value })} aria-label="Situação">
               <option value="abertas">Novas e vistas</option>
@@ -125,8 +150,8 @@ export default function OfertasAliExpress() {
                       <div className="oferta-topo">
                         <strong className={Number(o.economia_pct) > 0 ? 'pos' : 'neg'}>{moeda(o.preco_final_unit)}/un</strong>
                         {o.economia_pct != null && <Selo tipo={Number(o.economia_pct) >= LIMITE_OFERTA ? 'ok' : 'neutro'}>{Number(o.economia_pct) >= 0 ? `${pct(o.economia_pct)} mais barato` : `${pct(-o.economia_pct)} mais caro`}</Selo>}
-                        <Selo tipo={STATUS[o.status][1]}>{STATUS[o.status][0]}</Selo>
-                        <Selo tipo={CONF[o.confianca][1]}>{o.metodo === 'imagem' ? '📷 ' : ''}{CONF[o.confianca][0]}</Selo>
+                        <Selo tipo={statusDe(o.status)[1]}>{statusDe(o.status)[0]}</Selo>
+                        <Selo tipo={confDe(o.confianca)[1]}>{o.metodo === 'imagem' ? '📷 ' : ''}{confDe(o.confianca)[0]}</Selo>
                       </div>
                       <div className="oferta-titulo">{o.titulo}</div>
                       <small className="sub">
@@ -138,7 +163,7 @@ export default function OfertasAliExpress() {
                       {o.observacao && <small className="sub">{o.observacao}</small>}
                       <div className="acoes">
                         <a className="botao primario" href={o.url} target="_blank" rel="noreferrer">Abrir no AliExpress</a>
-                        {o.status !== 'comprada' && <button className="botao" onClick={() => mudar(o, 'comprada')}>Comprei</button>}
+                        {o.status !== 'comprada' && <button className="botao" disabled={acao.ocupado} onClick={() => comprei(o, p)} title="Marca como comprada e cria o pedido de compra (rascunho)">Comprei → criar pedido</button>}
                         {o.status === 'nova' && <button className="botao" onClick={() => mudar(o, 'vista')}>Vi</button>}
                         {o.status !== 'descartada' && <button className="botao" onClick={() => mudar(o, 'descartada')}>Descartar</button>}
                       </div>

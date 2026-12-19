@@ -705,6 +705,31 @@ begin
   end loop;
 end $$;
 
+-- Atualiza um pedido de compra (cabeçalho + itens + parcelas) numa única transação:
+-- se algo falhar no meio, nada muda (antes o app apagava e reinseria os itens em chamadas separadas).
+create or replace function public.atualizar_pedido_compra(p_id bigint, p jsonb)
+returns bigint language plpgsql security definer set search_path = public as $$
+begin
+  if not eh_dono() then raise exception 'Apenas o dono pode editar pedidos.'; end if;
+  if jsonb_array_length(coalesce(p->'itens', '[]'::jsonb)) = 0 then raise exception 'Adicione pelo menos um item.'; end if;
+  update pedidos_compra set
+    fornecedor_id = (p->>'fornecedor_id')::int, status = p->>'status', data_pedido = (p->>'data_pedido')::date,
+    previsao_chegada = nullif(p->>'previsao_chegada', '')::date, local_id = nullif(p->>'local_id', '')::int,
+    frete = coalesce((p->>'frete')::numeric, 0), imposto_importacao = coalesce((p->>'imposto_importacao')::numeric, 0),
+    icms = coalesce((p->>'icms')::numeric, 0), iof = coalesce((p->>'iof')::numeric, 0), outras_despesas = coalesce((p->>'outras_despesas')::numeric, 0),
+    forma_pagamento = nullif(p->>'forma_pagamento', ''), parcelas = coalesce((p->>'parcelas')::int, 1),
+    primeiro_vencimento = nullif(p->>'primeiro_vencimento', '')::date, rastreio = nullif(p->>'rastreio', ''), observacao = nullif(p->>'observacao', '')
+  where id = p_id;
+  if not found then raise exception 'Pedido % não encontrado.', p_id; end if;
+  delete from pedido_compra_itens where pedido_id = p_id;
+  insert into pedido_compra_itens (pedido_id, produto_id, quantidade, custo_unitario, descricao_externa, variacao_externa, preco_original)
+  select p_id, (i->>'produto_id')::int, (i->>'quantidade')::numeric, coalesce((i->>'custo_unitario')::numeric, 0),
+         nullif(i->>'descricao_externa', ''), nullif(i->>'variacao_externa', ''), nullif(i->>'preco_original', '')::numeric
+  from jsonb_array_elements(p->'itens') i;
+  perform gerar_contas_pagar(p_id);
+  return p_id;
+end $$;
+
 -- Cria pedido de compra com itens. Retorna id, ou NULL se o nº externo já existe para o fornecedor.
 -- origem 'historico' = pedido antigo: fica "recebido" sem mexer no estoque nem no custo.
 create or replace function public.criar_pedido_compra(p jsonb)
@@ -1210,6 +1235,7 @@ grant execute on function public.registrar_oferta_aliexpress(jsonb) to authentic
 grant usage, select on sequence public.ofertas_aliexpress_id_seq to authenticated;
 grant execute on function public.custo_pecas_do_kit(int, numeric) to authenticated;
 grant execute on function public.gerar_contas_pagar(bigint) to authenticated;
+grant execute on function public.atualizar_pedido_compra(bigint, jsonb) to authenticated;
 grant execute on function public.eh_dono() to authenticated;
 grant select on public.vw_produtos, public.vw_vendas_itens, public.vw_vendas, public.vw_vendas_pecas, public.vw_consumo_pecas, public.vw_a_caminho to authenticated;
 

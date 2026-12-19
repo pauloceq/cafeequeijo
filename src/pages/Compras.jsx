@@ -99,13 +99,11 @@ function FormPedido({ pedido, base, onFechar, onSalvo }) {
       if (novo) {
         id = ok(await supabase.rpc('criar_pedido_compra', { p: { ...campos, itens: its.map((i) => ({ produto_id: Number(i.produto_id), quantidade: i.quantidade, custo_unitario: i.custo_unitario || 0 })) } }))
       } else {
-        ok(await supabase.from('pedidos_compra').update(campos).eq('id', id))
-        ok(await supabase.from('pedido_compra_itens').delete().eq('pedido_id', id))
-        ok(await supabase.from('pedido_compra_itens').insert(its.map((i) => ({
-          pedido_id: id, produto_id: Number(i.produto_id), quantidade: i.quantidade, custo_unitario: i.custo_unitario || 0,
+        // tudo numa transação só no banco (pedido, itens e parcelas)
+        ok(await supabase.rpc('atualizar_pedido_compra', { p_id: id, p: { ...campos, itens: its.map((i) => ({
+          produto_id: Number(i.produto_id), quantidade: i.quantidade, custo_unitario: i.custo_unitario || 0,
           descricao_externa: i.descricao_externa || null, variacao_externa: i.variacao_externa || null, preco_original: i.preco_original ?? null,
-        }))))
-        ok(await supabase.rpc('gerar_contas_pagar', { p_pedido_id: id }))
+        })) } }))
       }
       return id
     })
