@@ -25,7 +25,7 @@ export default function ComparadorPrecos() {
   const base = useDados(() => carregarBase({ produtos: true }))
   const { dados, erro, carregando } = useDados(() => buscarTudo(() =>
     supabase.from('vw_vendas_itens')
-      .select('produto_id,sku,produto_nome,conta_id,conta_nome,quantidade,preco_unitario,receita,taxa,frete,custos_venda,ads_impostos,custo,lucro')
+      .select('venda_id,produto_id,sku,produto_nome,conta_id,conta_nome,quantidade,preco_unitario,receita,taxa,frete,custos_venda,ads_impostos,custo,lucro')
       .eq('status', 'concluida').gte('data', `${f.de}T00:00:00-03:00`).lte('data', `${f.ate}T23:59:59-03:00`)
   ), [f.de, f.ate])
 
@@ -38,9 +38,9 @@ export default function ComparadorPrecos() {
       const preco = Math.round(Number(v.preco_unitario) * 100) / 100
       const chave = f.por === 'preco' ? `${v.conta_id}|${preco}` : `${v.conta_id}`
       const g = (p.grupos[chave] ||= { chave, conta: contas[v.conta_id] || { nome: v.conta_nome }, preco: f.por === 'preco' ? preco : null,
-        qtd: 0, vendas: 0, receita: 0, taxa: 0, frete: 0, custo: 0, ads: 0, emb: 0, lucro: 0 })
+        qtd: 0, vendas: 0, idsVendas: new Set(), receita: 0, taxa: 0, frete: 0, custo: 0, ads: 0, emb: 0, lucro: 0 })
       const q = Number(v.quantidade)
-      p.qtd += q; g.qtd += q; g.vendas += 1
+      p.qtd += q; g.qtd += q; g.idsVendas.add(v.venda_id); g.vendas = g.idsVendas.size  // pedidos distintos, não itens
       g.receita += Number(v.receita); g.taxa += Number(v.taxa); g.frete += Number(v.frete); g.custo += Number(v.custo)
       g.ads += Number(v.ads_impostos); g.emb += Number(v.custos_venda); g.lucro += Number(v.lucro)
     }
@@ -56,7 +56,9 @@ export default function ComparadorPrecos() {
     return { produtos }
   }, [dados, base.dados, f.por])
 
-  const selecionado = r && (r.produtos.find((p) => String(p.id) === f.produto) || r.produtos[0])
+  const [buscaProd, setBuscaProd] = useState('')
+  const produtosFiltrados = r ? r.produtos.filter((p) => !buscaProd || `${p.sku} ${p.nome}`.toLowerCase().includes(buscaProd.toLowerCase())) : []
+  const selecionado = r && (r.produtos.find((p) => String(p.id) === f.produto) || produtosFiltrados[0] || r.produtos[0])
 
   return (
     <Pagina titulo="Comparador de preços" subtitulo="O mesmo produto em cada loja (ou a cada preço na mesma loja), com tudo o que sai de cada venda separado: custo do produto, tarifa, frete, publicidade, embalagem e o lucro que sobra. Valores médios por unidade, a partir das vendas reais do período.">
@@ -76,8 +78,9 @@ export default function ComparadorPrecos() {
       {r && (!r.produtos.length ? <Vazio>Nenhuma venda no período.</Vazio> : (
         <>
           <div className="filtros">
+            <input type="search" placeholder="🔎 Filtrar produto ou SKU" value={buscaProd} onChange={(e) => { setBuscaProd(e.target.value); setF({ ...f, produto: '' }) }} aria-label="Filtrar produto" />
             <select className="largo" value={selecionado?.id || ''} onChange={(e) => setF({ ...f, produto: e.target.value })} aria-label="Produto">
-              {r.produtos.map((p) => <option key={p.id} value={p.id}>{p.nome} — {p.sku} ({int(p.qtd)} vendidas)</option>)}
+              {produtosFiltrados.map((p) => <option key={p.id} value={p.id}>{p.nome} — {p.sku} ({int(p.qtd)} vendidas)</option>)}
             </select>
           </div>
           {selecionado && <Produto p={selecionado} porPreco={f.por === 'preco'} />}
@@ -102,7 +105,7 @@ function Produto({ p, porPreco }) {
               <span><span className="bolinha" style={{ background: g.conta.cor }} /><b>{g.conta.nome}</b>{porPreco && <span className="dica"> a {moeda(g.preco)}</span>}</span>
               {i === 0 && p.grupos.length > 1 && <span className="selo selo-ok">mais lucro por unidade</span>}
             </div>
-            <div className="dica">{int(g.qtd)} unidade(s) em {g.vendas} venda(s)</div>
+            <div className="dica">{int(g.qtd)} unidade(s) em {g.vendas} venda(s){g.vendas < 3 ? ' · poucas vendas, compare com cuidado' : ''}</div>
             <BarraPartes un={g.un} max={maxPreco} />
             <table className="comp-tabela">
               <tbody>

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { supabase } from '../supabase'
-import { Aviso, Barra, Carregando, Cartao, Pagina, useDados, Vazio } from '../components/ui'
+import { Aviso, Barra, Carregando, Cartao, Num, Pagina, useDados, Vazio } from '../components/ui'
 import { buscarTudo, carregarBase } from '../lib/base'
 import { hojeISO, moeda, pct } from '../lib/formato'
 
@@ -14,7 +14,10 @@ const CLASSES = {
   joia: ['💎 Joia', 'margem boa, vende pouco: vale anunciar mais', '#7a5af8'],
   rever: ['⚠️ Rever', 'vende pouco e com margem baixa: reprecificar, trocar fornecedor ou parar', 'var(--neg)'],
 }
-const mediana = (xs) => { const a = [...xs].sort((x, y) => x - y); return a.length ? a[Math.floor(a.length / 2)] : 0 }
+const mediana = (xs) => {
+  const a = [...xs].sort((x, y) => x - y), m = Math.floor(a.length / 2)
+  return !a.length ? 0 : a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2
+}
 
 export default function Desempenho() {
   const [f, setF] = useState({ de: mesesAtras(5), ate: hojeISO(), conta: '', por: 'peca', minimo: 5 })
@@ -66,7 +69,7 @@ export default function Desempenho() {
         <select value={f.por} onChange={(e) => setF({ ...f, por: e.target.value })}>
           <option value="peca">Por produto comprado (soma SKUs e kits)</option><option value="vendido">Por SKU / anúncio vendido</option>
         </select>
-        <label>Mín. vendidas <input className="mini" type="number" min="1" value={f.minimo} onChange={(e) => setF({ ...f, minimo: Math.max(1, Number(e.target.value) || 1) })} /></label>
+        <label>Mín. vendidas <Num casas={0} className="mini" value={f.minimo} onChange={(v) => v && setF({ ...f, minimo: Math.max(1, Math.round(v)) })} /></label>
       </div>
       {(carregando || base.carregando) && <Carregando />}
       <Aviso tipo="erro">{erro || base.erro}</Aviso>

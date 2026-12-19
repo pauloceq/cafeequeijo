@@ -17,8 +17,16 @@ export function useDica() {
     setDica({ x, y, conteudo, largura: caixa.width })
   }
   const esconder = () => setDica(null)
+  // no celular: o toque fixa a dica; tocar fora do gráfico fecha
+  useEffect(() => {
+    if (!dica) return
+    const fora = (e) => { if (ref.current && !ref.current.contains(e.target)) setDica(null) }
+    document.addEventListener('pointerdown', fora)
+    return () => document.removeEventListener('pointerdown', fora)
+  }, [dica])
   const elemento = dica && (
-    <div className="dica-grafico" style={{ left: Math.min(Math.max(dica.x, 90), dica.largura - 90), top: dica.y }}>{dica.conteudo}</div>
+    // acima do dedo/cursor, para não esconder os números
+    <div className="dica-grafico" style={{ left: Math.min(Math.max(dica.x, 90), dica.largura - 90), top: Math.max(8, dica.y - 56) }}>{dica.conteudo}</div>
   )
   return { ref, mostrar, esconder, elemento }
 }
@@ -140,7 +148,7 @@ export function Colunas({ categorias, series, valor, formatar, altura = 230, ext
             <g key={c.chave} className={ativa === i ? 'ativa' : ativa !== null ? 'apagada' : ''}>
               {partes}
               <rect x={esq + i * banda} y={topo} width={banda} height={ph} fill="transparent" tabIndex={0}
-                onPointerMove={(e) => { setAtiva(i); mostrar(e, conteudoDica(c, i)) }}
+                onPointerMove={(e) => { setAtiva(i); mostrar(e, conteudoDica(c, i)) }} onPointerDown={(e) => { setAtiva(i); mostrar(e, conteudoDica(c, i)) }}
                 onFocus={(e) => { setAtiva(i); const r = e.target.getBoundingClientRect(); mostrar({ clientX: r.left + r.width / 2, clientY: r.top + 20 }, conteudoDica(c, i)) }}
                 onBlur={() => { esconder(); setAtiva(null) }} />
               {i % passoRotulo === 0 && <text x={esq + i * banda + banda / 2} y={H - 8} textAnchor="middle" className="tick">{c.rotulo}</text>}
@@ -164,7 +172,7 @@ export function BarrasH({ linhas, formatar, cor = 'var(--serie-1)', vazio = 'Sem
     <div className="barras-h" ref={ref} onMouseLeave={esconder}>
       {linhas.map((l) => (
         <div key={l.id} className="barra-h" tabIndex={0}
-          onPointerMove={(e) => mostrar(e, l.dica || <><div className="dica-titulo">{l.nome}</div><b>{formatar(l.valor)}</b></>)}
+          onPointerMove={(e) => mostrar(e, l.dica || <><div className="dica-titulo">{l.nome}</div><b>{formatar(l.valor)}</b></>)} onPointerDown={(e) => mostrar(e, l.dica || <><div className="dica-titulo">{l.nome}</div><b>{formatar(l.valor)}</b></>)}
           onFocus={(e) => { const r = e.currentTarget.getBoundingClientRect(); mostrar({ clientX: r.left + r.width / 2, clientY: r.top }, l.dica || <><div className="dica-titulo">{l.nome}</div><b>{formatar(l.valor)}</b></>) }}
           onBlur={esconder}>
           <div className="barra-h-topo">
@@ -201,7 +209,7 @@ export function MapaCalor({ contagem, rotuloValor = (n) => `${n} venda(s)` }) {
             <span className="tick">{DIAS[d]}</span>
             {linha.map((n, h) => (
               <span key={h} className={`celula n${nivel(n)}`} tabIndex={n ? 0 : -1}
-                onPointerMove={(e) => mostrar(e, <><div className="dica-titulo">{DIAS[d]}, {h}h–{h + 1}h</div><b>{rotuloValor(n)}</b></>)}
+                onPointerMove={(e) => mostrar(e, <><div className="dica-titulo">{DIAS[d]}, {h}h–{h + 1}h</div><b>{rotuloValor(n)}</b></>)} onPointerDown={(e) => mostrar(e, <><div className="dica-titulo">{DIAS[d]}, {h}h–{h + 1}h</div><b>{rotuloValor(n)}</b></>)}
                 onFocus={(e) => { const r = e.currentTarget.getBoundingClientRect(); mostrar({ clientX: r.left, clientY: r.top }, <><div className="dica-titulo">{DIAS[d]}, {h}h–{h + 1}h</div><b>{rotuloValor(n)}</b></>) }}
                 onBlur={esconder} />
             ))}

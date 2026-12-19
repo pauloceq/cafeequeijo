@@ -67,7 +67,7 @@ export default function Relatorios() {
     let acum = 0
     const abc = porProduto.map((g) => { acum += g.receita; const p = tot.receita ? (acum / tot.receita) * 100 : 0; return { ...g, acum: p, classe: p <= 80 ? 'A' : p <= 95 ? 'B' : 'C' } })
     // corrige: o item que cruza 80% ainda é A
-    for (let i = 0; i < abc.length; i++) { const antes = i ? abc[i - 1].acum : 0; abc[i].classe = antes < 80 ? 'A' : antes < 95 ? 'B' : 'C' }
+    for (let i = 0; i < abc.length; i++) { const antes = i ? abc[i - 1].acum : 0; abc[i].classe = abc[i].receita <= 0 ? 'C' : antes < 80 ? 'A' : antes < 95 ? 'B' : 'C' }
     return { tot, porConta, porProduto, porMes, abc }
   }, [dados])
 
