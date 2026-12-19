@@ -187,7 +187,17 @@ Depois de lançar as vendas, conferir `vw_produtos` (ou o estoque por produto). 
     Shopee 1 está inativa; não mexer.
   - **Site (Shopify):** produto → status "Rascunho" → Salvar.
   - **Amazon 1 e 2:** o Seller Central é bloqueado para o Claude → avisar o Paulo para pausar ele mesmo, com o SKU.
-- Não reativar sozinho quando o estoque voltar; listar no relatório o que está pausado e perguntar.
+- **Reativar sozinho quando o estoque voltar** (Paulo autorizou em 19/12/2026): peça desta lista com estoque real > 0
+  → reativar os mesmos anúncios em todas as lojas (ML "Ativar anúncio"; Shopee "Não publicado" → Publicar; site
+  status "Ativo"). Amazon: avisar o Paulo para reabrir. Só reativar o que está nesta lista: anúncio pausado por
+  outro motivo continua pausado. Tirar a peça da lista depois de reativar e commitar.
+- Atualizar a lista abaixo a cada pausa ou reativação.
+
+### Pausados por estoque zerado (manter atualizado)
+| Peça | ML1 | ML2 | Shopee 2 | Site | Amazon | Desde |
+|---|---|---|---|---|---|---|
+| POF510023 | 4092949475 | 4478367853, 5561069261 | item 58255368653 | rascunho | A1 "POF510023 - DBA", A2 "POF510023" (Paulo) | 19/12 |
+| FILTRO0029 | 3875383783 | 7973375250, 7996432876 | item 58256511373 | rascunho | — | 19/12 |
 - No relatório final: quais peças zeraram e o que foi pausado em cada loja.
 
 ## Depois de lançar
