@@ -198,6 +198,11 @@ Depois de lançar as vendas, conferir `vw_produtos` (ou o estoque por produto). 
 |---|---|---|---|---|---|---|
 | POF510023 | 4092949475 | 4478367853, 5561069261 | item 58255368653 | rascunho | A1 "POF510023 - DBA", A2 "POF510023" (Paulo) | 19/12 |
 | FILTRO0029 | 3875383783 | 7973375250, 7996432876 | item 58256511373 | rascunho | — | 19/12 |
+| ADCRG0016 (+ kit ADCRG0021) | 3283084315, 3623330155, 3623317581, 4693824485; kit 3750472010, 3623327317, 3623290217 | 7973375252; kit 5540725803 | item 58256510358; kit 58272862526 | não vende | A1 e A2 "ADCRG0016-1" (Paulo) | 20/12* |
+| CAPTR3 | — | 3613278065, 4488206710 | (CAPTC0020 58272858425 já inativo) | não vende | — | 20/12* |
+| POF510031 | 4204584557 | 7973410902 | item 23999355325 | não vende | — | 20/12* |
+
+\* Em 20/12 esses já estavam pausados/inativos (zeraram antes). Paulo confirmou que ficam na regra: reativar quando chegar estoque.
 - No relatório final: quais peças zeraram e o que foi pausado em cada loja.
 
 ## Depois de lançar
