@@ -191,10 +191,12 @@ Depois de lançar as vendas, conferir `vw_produtos` (ou o estoque por produto). 
   - **Shopee 2:** Meus produtos → busca por SKU → Mais → Desativar → Confirmar (fica inativo, dá para reativar).
     Shopee 1 está inativa; não mexer.
   - **Site (Shopify):** produto → status "Rascunho" → Salvar.
-  - **Amazon 1 e 2:** o Seller Central é bloqueado para o Claude → avisar o Paulo para pausar ele mesmo, com o SKU.
+  - **Amazon 1 e 2** (funciona desde 31/12/2026; Amazon 1 no Chrome f52811bb, Amazon 2 no Chrome 2568f7ea): Gerenciar
+    inventário com `searchTerm=<SKU>` na URL → clicar na quantidade (FBM) → Ctrl+A, digitar 0, Enter → "Salvar tudo"
+    na barra de baixo → aparece "As alterações no seu inventário foram salvas". A Amazon chama de "Indisponível".
 - **Reativar sozinho quando o estoque voltar** (Paulo autorizou em 19/12/2026): peça desta lista com estoque real > 0
   → reativar os mesmos anúncios em todas as lojas (ML "Ativar anúncio"; Shopee "Não publicado" → Publicar; site
-  status "Ativo"). Amazon: avisar o Paulo para reabrir. Só reativar o que está nesta lista: anúncio pausado por
+  status "Ativo"). Amazon: pôr a quantidade = estoque disponível e "Salvar tudo". Só reativar o que está nesta lista: anúncio pausado por
   outro motivo continua pausado. Tirar a peça da lista depois de reativar e commitar.
 - Atualizar a lista abaixo a cada pausa ou reativação.
 
