@@ -206,6 +206,8 @@ Depois de lançar as vendas, conferir `vw_produtos` (ou o estoque por produto). 
 | ADCRG0016 (+ kit ADCRG0021) | 3283084315, 3623330155, 3623317581, 4693824485; kit 3750472010, 3623327317, 3623290217 | 7973375252; kit 5540725803 | item 58256510358; kit 58272862526 | não vende | A1 e A2 "ADCRG0016-1" (Paulo) | 20/12* |
 | CAPTR3 | — | 3613278065, 4488206710 | (CAPTC0020 58272858425 já inativo) | não vende | — | 20/12* |
 | POF510031 | 4204584557 | 7973410902 | item 23999355325 | não vende | — | 20/12* |
+| WDTDA0033 | 4204664537 | agrupado 3134122771363539 (7973400508, 7996401698) | item 58206176624 | não vende | A1 "WDTDA0033" (Paulo) | 30/12 |
+| PUCKS0025 | 3563051159 | 5540903997 | item 58255745453 | não vende | A1 (Paulo) | 30/12 |
 
 \* Em 20/12 esses já estavam pausados/inativos (zeraram antes). Paulo confirmou que ficam na regra: reativar quando chegar estoque.
 
