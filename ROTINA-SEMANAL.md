@@ -203,6 +203,9 @@ Depois de lançar as vendas, conferir `vw_produtos` (ou o estoque por produto). 
 | POF510031 | 4204584557 | 7973410902 | item 23999355325 | não vende | — | 20/12* |
 
 \* Em 20/12 esses já estavam pausados/inativos (zeraram antes). Paulo confirmou que ficam na regra: reativar quando chegar estoque.
+
+**Exceção (Paulo, 30/12/2026): POF510023, WDTDA0033 e PUCKS0025 ficam PAUSADOS mesmo que o estoque volte.**
+Não reativar sozinho até o Paulo mandar. (Em 30/12 a POF510023 estava com 1 un e WDTDA0033/PUCKS0025 tinham zerado.)
 - No relatório final: quais peças zeraram e o que foi pausado em cada loja.
 
 ## Depois de lançar
