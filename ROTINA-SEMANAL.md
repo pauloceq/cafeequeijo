@@ -166,6 +166,11 @@ preço final por unidade ficar **10% ou mais abaixo do custo médio** (`custo_pr
   10 un e usar o cupom de R$ 15 —, link) e notificação no celular. Se não houver nenhuma, diga só isso em uma linha.
 
 ## Recebimentos (conciliação do "A receber" do Financeiro) — toda execução
+**OBRIGATÓRIO em toda execução (pedido do Paulo, 30/12/2026):** o "A liberar"/"A receber" só fica certo se as vendas
+já liberadas forem marcadas como recebidas. Sem isso o painel mostra dinheiro que o Paulo já sacou.
+- Ler a liberação de cada venda do ML num iframe da mesma origem (`/vendas/<id>/detalhe`, esperar o texto carregar;
+  fetch direto devolve só o esqueleto da página). Shopee: Minha Renda → aba "Liberado". Amazon: previsão vencida = recebido.
+- Mercado Pago pede verificação de login com frequência: não tentar entrar; usar a página da venda no ML.
 O "A receber" soma as vendas concluídas sem `valor_recebido`. Sem conciliar, ele só cresce (em 08/12 mostrava R$ 5.200
 na Amazon 1). A cada execução:
 - **Mercado Livre:** para cada venda pendente da conta, abrir `/vendas/<id>/detalhe` (fetch na mesma origem) e ler o fim:
