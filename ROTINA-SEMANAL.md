@@ -222,3 +222,12 @@ Não reativar sozinho até o Paulo mandar. (Em 30/12 a POF510023 estava com 1 un
 - Embalagem/etiqueta: R$ 0,50 por venda (já é o padrão em config_geral).
 - Relatório final ao Paulo: vendas e compras novas por conta, faturamento e lucro da semana, alertas (SKU sem
   produto, produto sem custo, estoque abaixo do mínimo, login expirado). Se alguma loja estiver deslogada, dizer qual.
+
+## Competitividade de preço do Mercado Livre (01/01/2027)
+- O ML compara o preço de cada anúncio com o preço do mesmo produto em **outros canais** (na prática, Amazon e Shopee).
+  Se o ML estiver mais caro, aparece "Competitividade de preços em alerta" e a conta perde benefícios (tarifa reduzida,
+  campanhas com investimento do ML, desconto no Pix).
+- Onde ver: Anúncios → Gestão de preços → card "Competitividade de preços em alerta" (filtro PRICE_IS_EXPENSIVE_VS_COMPETITORS).
+  "Ver preços competitivos" → "Aplicar preço" muda o preço do anúncio para o valor dos outros canais.
+- Regra: **preço final no ML nunca acima do da Amazon/Shopee** para o mesmo produto. O site próprio pode continuar mais barato
+  (o ML não acusou o site). Em toda atualização do painel, olhar esse alerta nas duas contas e avisar o Paulo.
