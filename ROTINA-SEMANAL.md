@@ -169,7 +169,7 @@ preço final por unidade ficar **10% ou mais abaixo do custo médio** (`custo_pr
 **OBRIGATÓRIO em toda execução (pedido do Paulo, 30/12/2026):** o "A liberar"/"A receber" só fica certo se as vendas
 já liberadas forem marcadas como recebidas. Sem isso o painel mostra dinheiro que o Paulo já sacou.
 - Ler a liberação de cada venda do ML num iframe da mesma origem (`/vendas/<id>/detalhe`, esperar o texto carregar;
-  fetch direto devolve só o esqueleto da página). Shopee: Minha Renda → aba "Liberado". Amazon: previsão vencida = recebido.
+  fetch direto devolve só o esqueleto da página). Shopee: Minha Renda → aba "Liberado". Amazon: ver regra abaixo (NÃO usar mais "previsão vencida = recebido").
 - Mercado Pago pede verificação de login com frequência: não tentar entrar; usar a página da venda no ML.
 O "A receber" soma as vendas concluídas sem `valor_recebido`. Sem conciliar, ele só cresce (em 08/12 mostrava R$ 5.200
 na Amazon 1). A cada execução:
@@ -177,9 +177,15 @@ na Amazon 1). A cada execução:
   "Este dinheiro já está disponível…" → PATCH em vendas `valor_recebido` = "Total R$ X" e `data_recebimento` = previsão
   (ou hoje, se a previsão for futura); "Você pode usar o dinheiro a partir de D de mês" → PATCH `previsao_recebimento`.
   O ML libera ~28 dias após a venda (contas ML com `dias_liberacao` = 28).
-- **Amazon:** relatório de transações (Pagamentos → Relatórios → Transações): linhas "Pedido" com "Status da transação"
-  Liberado + "Data de liberação" → recebido. Sem acesso ao Seller Central, vendas com previsão já vencida são marcadas
-  como recebidas pelo líquido previsto (a Amazon repassa sozinha).
+- **Amazon (corrigido em 01/01/2027 — a regra antiga marcava como recebido dinheiro que ainda estava na Amazon):**
+  ler `payments/api/events-view` (JSON, 90 dias) numa aba do Seller Central de cada conta. Linha "Pagamento do pedido":
+  - Status **"Diferido"** → NÃO recebido (a Amazon segura até a entrega; previsão = próximo repasse).
+  - **"Liberado" com data posterior ao último repasse** (Financeiro → "Pagamentos recentes", ex.: 26/12) → ainda no saldo,
+    NÃO recebido.
+  - "Liberado" com data até o último repasse → recebido (data_recebimento = data do repasse).
+  - "Reembolso" → registrar ocorrência de devolução.
+  Conferência: soma dos pendentes ≈ "Saldo total" do Financeiro da Amazon (o painel fica um pouco abaixo porque desconta
+  o frete DBA de cada venda). Amazon 2: o saldo liberado costuma ser consumido pela publicidade ("Pago à Amazon").
 - **Shopee:** Minha Renda → "Liberado" por pedido.
 
 ## Estoque zerado → pausar em todas as lojas — toda execução (regra do Paulo, 19/12/2026)
